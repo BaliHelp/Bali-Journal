@@ -1,4 +1,4 @@
-import { SITE_NAME, SITE_URL, SITE_DOMAIN, COMPANY_NAME, COMPANY_SHORT_NAME } from '@/lib/site-config'
+import { SITE_NAME, SITE_ALTERNATE_NAMES, SITE_URL, SITE_DOMAIN, COMPANY_NAME, COMPANY_SHORT_NAME } from '@/lib/site-config'
 
 interface Article {
   id: string
@@ -92,7 +92,10 @@ export function WebsiteJsonLd() {
     '@context': 'https://schema.org',
     '@type': 'WebSite',
     name: SITE_NAME,
-    url: SITE_URL,
+    alternateName: SITE_ALTERNATE_NAMES,
+    // Google's site-names guide: `url` is the canonical home page of the
+    // domain, written with the trailing slash.
+    url: `${SITE_URL}/`,
     potentialAction: {
       '@type': 'SearchAction',
       target: `${SITE_URL}/search?q={search_term_string}`,

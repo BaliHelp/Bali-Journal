@@ -1,4 +1,10 @@
 export const SITE_NAME = 'Bali Journal'
+// Backup site names for Google Search, in order of preference. Google shows
+// the bare domain ("balijournal.com") when it isn't confident in SITE_NAME -
+// e.g. because "Bali Journal" reads as generic next to the many academic
+// "Bali ... Journal" sites - and its site-names guide says it "strongly
+// considers" alternateName in that case.
+export const SITE_ALTERNATE_NAMES = ['Bali Journal News', 'BaliJournal']
 export const SITE_URL = 'https://www.balijournal.com'
 export const SITE_DOMAIN = 'balijournal.com'
 export const COMPANY_NAME = 'PT Indonesia Oncharge Advertising'
