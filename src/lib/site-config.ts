@@ -8,3 +8,6 @@ export const COMPANY_SHORT_NAME = 'PT Oncharge'
 // instead of always showing today whenever the page happens to be loaded.
 // Bump this string when one of those pages is next substantively revised.
 export const LEGAL_PAGES_LAST_UPDATED = 'September 1, 2026'
+// The privacy policy was rewritten on its own (Google sign-in disclosure
+// for Google's OAuth brand verification), so it carries its own date.
+export const PRIVACY_POLICY_LAST_UPDATED = 'December 21, 2026'

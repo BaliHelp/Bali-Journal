@@ -405,11 +405,24 @@ export default async function HomePage() {
       <section className="py-12">
         <div className="container mx-auto max-w-7xl px-4">
           <div className="max-w-3xl mx-auto text-center">
-            <h2 className="text-2xl font-bold mb-4">Independent Investigative Journalism</h2>
-            <p className="text-muted-foreground mb-6">
+            <h2 className="text-2xl font-bold mb-4">About Bali Journal</h2>
+            <p className="text-muted-foreground mb-4">
               Bali Journal is an independent investigative journalism platform focused on
               delivering evidence-based news with high journalistic ethics standards. We are committed
               to providing accurate, balanced, and accountable information.
+            </p>
+            {/* Plain statement of what the site is and what an account is for -
+                Google's OAuth brand verification reads the home page for this
+                (app purpose, publicly accessible, name matching the consent
+                screen, link to the privacy policy). */}
+            <p className="text-sm text-muted-foreground mb-6">
+              Every article is free to read without an account. A free Bali Journal account, created
+              with an email address or with Continue with Google, lets readers comment on stories and
+              lets advertisers manage their ads. With Google sign-in we only receive your name, email
+              address and profile picture. Read our{' '}
+              <Link href="/privacy-policy" className="underline hover:text-foreground">Privacy Policy</Link>
+              {' '}and{' '}
+              <Link href="/terms-conditions" className="underline hover:text-foreground">Terms &amp; Conditions</Link>.
             </p>
             <div className="flex justify-center gap-4">
               <Link href="/about">
