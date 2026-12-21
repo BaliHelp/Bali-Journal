@@ -106,3 +106,8 @@ CREATE POLICY "Anyone can manage subscriptions" ON public.subscribers
 CREATE POLICY "Allow audit log access" ON public.audit_logs
   FOR ALL
   USING (true);
+
+-- Admin Email panel mailbox (added 2026-12-21): read and written only by the
+-- server through Prisma, never by browsers - no policies, no client grants.
+ALTER TABLE public.email_messages ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON public.email_messages FROM anon, authenticated;

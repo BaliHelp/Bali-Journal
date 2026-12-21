@@ -1,8 +1,10 @@
 'use client'
 
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
+import { AuthDivider, GoogleSignInButton } from '@/components/auth/google-sign-in-button'
+import { HoneypotField, useFormOpenedAt } from '@/components/auth/bot-guard'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -19,6 +21,8 @@ export default function RegisterPage() {
   const [showPassword, setShowPassword] = useState(false)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const openedAt = useFormOpenedAt()
+  const honeypot = useRef<HTMLInputElement>(null)
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault()
@@ -40,7 +44,7 @@ export default function RegisterPage() {
       const res = await fetch('/api/auth/register', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ name, email, password }),
+        body: JSON.stringify({ name, email, password, website: honeypot.current?.value || '', startedAt: openedAt.current }),
       })
 
       const data = await res.json()
@@ -67,7 +71,8 @@ export default function RegisterPage() {
           </CardDescription>
         </CardHeader>
         <form onSubmit={handleSubmit}>
-          <CardContent className="space-y-4">
+          <CardContent className="space-y-4 relative">
+            <HoneypotField ref={honeypot} />
             {error && (
               <Alert variant="destructive">
                 <AlertDescription>{error}</AlertDescription>
@@ -172,6 +177,9 @@ export default function RegisterPage() {
                 'Register'
               )}
             </Button>
+
+            <AuthDivider />
+            <GoogleSignInButton label="Sign up with Google" />
 
             <p className="text-sm text-center text-muted-foreground">
               Already have an account?{' '}

@@ -11,7 +11,7 @@ export async function GET() {
 
     const submissions = await db.contactSubmission.findMany({
         orderBy: { createdAt: 'desc' },
-        take: 200,
+        take: 500,
     })
 
     return NextResponse.json({ submissions })

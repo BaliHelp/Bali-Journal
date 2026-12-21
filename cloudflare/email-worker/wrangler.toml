@@ -1,0 +1,10 @@
+# Optional: deploy with `npx wrangler deploy` from this folder instead of the
+# dashboard editor. Secrets are never stored here - set them with
+#   npx wrangler secret put INBOUND_EMAIL_SECRET
+name = "balijournal-email"
+main = "worker.js"
+compatibility_date = "2026-12-01"
+
+[vars]
+FORWARD_TO = "your-inbox@gmail.com" # a verified Email Routing destination
+SITE_INBOUND_URL = "https://www.balijournal.com/api/email/inbound"

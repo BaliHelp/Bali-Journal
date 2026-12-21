@@ -9,9 +9,11 @@ import { Label } from '@/components/ui/label'
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Loader2, Mail, Lock, Eye, EyeOff } from 'lucide-react'
+import { AuthDivider, GoogleSignInButton, useGoogleAuthError } from '@/components/auth/google-sign-in-button'
 
 export default function LoginPage() {
   const router = useRouter()
+  const googleError = useGoogleAuthError()
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [showPassword, setShowPassword] = useState(false)
@@ -65,9 +67,9 @@ export default function LoginPage() {
         </CardHeader>
         <form onSubmit={handleSubmit}>
           <CardContent className="space-y-4">
-            {error && (
+            {(error || googleError) && (
               <Alert variant="destructive">
-                <AlertDescription>{error}</AlertDescription>
+                <AlertDescription>{error || googleError}</AlertDescription>
               </Alert>
             )}
 
@@ -134,6 +136,9 @@ export default function LoginPage() {
                 'Login'
               )}
             </Button>
+
+            <AuthDivider />
+            <GoogleSignInButton />
 
             <p className="text-sm text-center text-muted-foreground">
               Don&apos;t have an account?{' '}

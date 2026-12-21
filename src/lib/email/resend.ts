@@ -131,3 +131,65 @@ export async function sendContactReply({ to, subject, message, originalMessage, 
         throw new Error(`Resend send failed: ${result.error.message}`)
     }
 }
+
+export interface SendPanelEmailInput {
+    /** Must be one of panelSenderAddresses() - checked by the caller. */
+    fromEmail: string
+    to: string[]
+    cc?: string[]
+    subject: string
+    /** Plain text - wrapped in the branded HTML template. */
+    message: string
+    /** The message being answered, quoted under the reply. */
+    quoted?: { from: string; date: string; text: string }
+    /** RFC Message-ID of the mail being answered, so mail apps thread the reply. */
+    inReplyTo?: string
+}
+
+/**
+ * Sends a free-form email from the Admin Email panel (compose, or a reply to
+ * an inbound email). Replies come back to the same address (replyTo), which
+ * Cloudflare Email Routing then delivers to Gmail and to the panel's Inbox.
+ * Returns Resend's email id.
+ */
+export async function sendPanelEmail({ fromEmail, to, cc, subject, message, quoted, inReplyTo }: SendPanelEmailInput): Promise<string> {
+    const fromName = process.env.RESEND_FROM_NAME || SITE_NAME
+
+    const bodyHtml = escapeHtml(message).replace(/\n/g, '<br />')
+    const quotedHtml = quoted
+        ? `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin-top:24px;">
+             <tr>
+               <td style="border-left:3px solid #e4e4e7;padding:4px 0 4px 14px;">
+                 <p style="margin:0 0 4px;font-size:12px;font-weight:bold;color:#71717a;font-family:Arial,Helvetica,sans-serif;">
+                   ${escapeHtml(quoted.date)}, ${escapeHtml(quoted.from)} menulis:
+                 </p>
+                 <p style="margin:0;font-size:13px;color:#71717a;font-family:Arial,Helvetica,sans-serif;">
+                   ${escapeHtml(quoted.text.slice(0, 4000)).replace(/\n/g, '<br />')}
+                 </p>
+               </td>
+             </tr>
+           </table>`
+        : ''
+
+    const headers: Record<string, string> = {}
+    if (inReplyTo) {
+        headers['In-Reply-To'] = inReplyTo
+        headers['References'] = inReplyTo
+    }
+
+    const result = await getClient().emails.send({
+        from: `${fromName} <${fromEmail}>`,
+        to,
+        cc: cc && cc.length ? cc : undefined,
+        replyTo: fromEmail,
+        subject,
+        html: renderEmailLayout(`<p style="margin:0;">${bodyHtml}</p>${quotedHtml}`),
+        text: quoted ? `${message}\n\n${quoted.date}, ${quoted.from} menulis:\n> ${quoted.text.slice(0, 4000).replace(/\n/g, '\n> ')}` : message,
+        headers: Object.keys(headers).length ? headers : undefined,
+    })
+
+    if (result.error || !result.data?.id) {
+        throw new Error(`Resend send failed: ${result.error?.message || 'no id returned'}`)
+    }
+    return result.data.id
+}

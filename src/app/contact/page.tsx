@@ -8,21 +8,22 @@ import { Textarea } from '@/components/ui/textarea'
 import { Label } from '@/components/ui/label'
 import { useToast } from '@/hooks/use-toast'
 import { Loader2, Mail, Send } from 'lucide-react'
+import { HoneypotField, useFormOpenedAt } from '@/components/auth/bot-guard'
 
 export default function ContactPage() {
     const { toast } = useToast()
     const [loading, setLoading] = useState(false)
+    const openedAt = useFormOpenedAt()
 
-    // Formspree / Database Handler
+    // Saved to the database; read and answered in the Admin Dashboard Email panel.
     async function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
         e.preventDefault()
         setLoading(true)
 
-        const formData = new FormData(e.currentTarget)
-        const data = Object.fromEntries(formData)
+        const form = e.currentTarget
+        const data = { ...Object.fromEntries(new FormData(form)), startedAt: openedAt.current }
 
         try {
-            // 1. Save to our Database
             const dbRes = await fetch('/api/contact', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
@@ -31,18 +32,18 @@ export default function ContactPage() {
 
             if (!dbRes.ok) throw new Error('Failed to save message')
 
-            // 2. Forward to Formspree (Optional client-side redirect or handled by API)
-            // For this implementation, we'll assume the API handles the notification or we rely on DB admin panel
-
             toast({
                 title: "Message Sent!",
                 description: "We have received your message and will get back to you soon.",
             })
 
-                // Reset form
-                (e.target as HTMLFormElement).reset()
+            // Was `toast({...})` followed on the next line by
+            // `(e.target as HTMLFormElement).reset()` with no semicolon, which
+            // JavaScript reads as one call - `toast(...)(...)` - and throws.
+            // Every successful send therefore ended in the error toast below.
+            form.reset()
 
-        } catch (error) {
+        } catch {
             toast({
                 title: "Error",
                 description: "Failed to send message. Please try again.",
@@ -94,7 +95,8 @@ export default function ContactPage() {
                         </CardDescription>
                     </CardHeader>
                     <CardContent>
-                        <form onSubmit={handleSubmit} className="space-y-4">
+                        <form onSubmit={handleSubmit} className="space-y-4 relative">
+                            <HoneypotField />
                             <div className="space-y-2">
                                 <Label htmlFor="name">Name</Label>
                                 <Input id="name" name="name" placeholder="Your Name" required />

@@ -36,6 +36,24 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
         )
     }
 
+    // Also list it in the panel's Sent folder. Best effort: a missing
+    // email_messages table (schema not pushed yet) must not fail a reply that
+    // was already sent.
+    await db.emailMessage
+        .create({
+            data: {
+                direction: 'OUTBOUND',
+                status: 'SENT',
+                fromEmail: process.env.RESEND_FROM_EMAIL || 'contact@balijournal.com',
+                fromName: process.env.RESEND_FROM_NAME || null,
+                toEmail: submission.email,
+                subject: `Re: ${submission.subject}`,
+                textBody: message,
+                sentBy: session.name || session.email,
+            },
+        })
+        .catch((error) => console.error('Could not log contact reply in email_messages:', error))
+
     const updated = await db.contactSubmission.update({
         where: { id },
         data: {

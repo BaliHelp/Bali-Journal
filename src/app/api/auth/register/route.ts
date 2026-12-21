@@ -2,10 +2,28 @@ import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/lib/db'
 import { hashPassword, createSession, setSessionCookie } from '@/lib/auth'
 import { registerSchema } from '@/lib/validators'
+import { checkFormGuard } from '@/lib/auth/form-guard'
 
 export async function POST(request: NextRequest) {
   try {
     const body = await request.json()
+
+    // Bot screen (hidden field, fill time, per-IP limit) - see form-guard.ts.
+    // 30 fake accounts were registered by the contact-form spam bot.
+    const guard = checkFormGuard({
+      request,
+      form: 'register',
+      honeypot: body?.website,
+      startedAt: body?.startedAt,
+      max: 5,
+      windowMs: 60 * 60 * 1000,
+    })
+    if (!guard.ok) {
+      return NextResponse.json(
+        { error: guard.reason === 'rate_limited' ? 'Terlalu banyak pendaftaran. Coba lagi nanti.' : 'Silakan coba lagi.' },
+        { status: guard.reason === 'rate_limited' ? 429 : 400 }
+      )
+    }
 
     // Validate input
     const result = registerSchema.safeParse(body)
