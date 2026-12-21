@@ -85,12 +85,18 @@ export default function PrivacyPolicyPage() {
                 </section>
 
                 <section>
-                    <h2 className="text-xl font-semibold mb-2">4. Data we receive from Google</h2>
+                    <h2 className="text-xl font-semibold mb-2">4. Google user data</h2>
                     <p>
                         &quot;Continue with Google&quot; on our{' '}
                         <Link href="/login">login</Link> and <Link href="/register">registration</Link> pages lets you
-                        create and use a Bali Journal account without a separate password. We request only Google&apos;s
-                        basic &quot;openid&quot;, &quot;email&quot; and &quot;profile&quot; scopes. From Google we receive:
+                        create and use a Bali Journal account without a separate password. This section explains how
+                        Bali Journal accesses, uses, stores, protects, shares, retains and deletes Google user data.
+                    </p>
+
+                    <h3 className="text-lg font-semibold mt-4 mb-2">4.1 Google user data we access</h3>
+                    <p>
+                        We request only Google&apos;s basic &quot;openid&quot;, &quot;email&quot; and &quot;profile&quot;
+                        scopes. Our application accesses:
                     </p>
                     <ul>
                         <li>your email address, and whether Google has verified it;</li>
@@ -99,32 +105,69 @@ export default function PrivacyPolicyPage() {
                     </ul>
                     <p>
                         If your address belongs to a Google Workspace organisation, Google also tells us its domain. We
-                        use that once during sign-in to check that Google manages the address, and we do not store it.
+                        use it once during sign-in to check that Google manages the address, and we do not store it. We
+                        never receive your Google password, and we cannot access your Gmail, Google Drive, contacts,
+                        calendar or any other Google data.
                     </p>
-                    <p>We use this data only to:</p>
+
+                    <h3 className="text-lg font-semibold mt-4 mb-2">4.2 How we use Google user data</h3>
+                    <p>We use Google user data only to provide the sign-in and account features you ask for:</p>
                     <ul>
-                        <li>create your account, or sign you in to the account that already uses that email address;</li>
-                        <li>show your name and profile picture on your account and next to comments you post.</li>
+                        <li>to create your account, or sign you in to the account that already uses that email address;</li>
+                        <li>to show your name and profile picture on your account and next to comments you choose to post.</li>
                     </ul>
                     <p>
-                        We never receive your Google password. We cannot read your Gmail, Google Drive, contacts, calendar
-                        or any other Google data. We do not sell data received from Google, do not use it for advertising,
-                        and do not use it to train artificial intelligence models. We share it only with the service
-                        providers listed in section 7, which store or process it for us, or when the law requires it.
+                        We do not use Google user data for advertising, we do not sell it, and we do not use it for any
+                        purpose other than providing and improving these features. We do not use Google user data to
+                        develop, improve or train generalized or non-personalized artificial intelligence or
+                        machine-learning models.
                     </p>
+
+                    <h3 className="text-lg font-semibold mt-4 mb-2">4.3 How we store and protect Google user data</h3>
+                    <p>
+                        Your name, email address and profile picture address are stored in our account database, hosted
+                        by Supabase, which encrypts stored data. All data travels over encrypted HTTPS connections. The
+                        sign-in step is protected against forgery with a one-time state value and PKCE. We do not store
+                        Google access tokens or refresh tokens: the token used to sign you in is discarded once sign-in
+                        is complete. Only our editors and administrators can view account data, using their own
+                        accounts, and our database blocks direct public access.
+                    </p>
+
+                    <h3 className="text-lg font-semibold mt-4 mb-2">4.4 Who we share Google user data with</h3>
+                    <p>
+                        We do not sell, rent, transfer or disclose Google user data to third parties, except:
+                    </p>
+                    <ul>
+                        <li>
+                            to the providers that host our website and database (Vercel and Supabase), which process it
+                            only on our behalf to run Bali Journal;
+                        </li>
+                        <li>when Indonesian law, a court order or a competent authority requires it.</li>
+                    </ul>
+                    <p>
+                        Your name and profile picture are shown publicly only next to comments you choose to post. We do
+                        not share Google user data with advertisers, data brokers or artificial intelligence services.
+                    </p>
+
+                    <h3 className="text-lg font-semibold mt-4 mb-2">4.5 How long we keep Google user data, and how to delete it</h3>
+                    <p>
+                        We keep Google user data only while your account exists. To delete it, email{' '}
+                        <a href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</a> from the address linked to your account.
+                        Within 30 days we delete your name, email address, profile picture and sign-in sessions from our
+                        systems. You can also remove Bali Journal&apos;s access to your Google account at any time at{' '}
+                        <a href="https://myaccount.google.com/permissions" target="_blank" rel="noopener noreferrer">
+                            myaccount.google.com/permissions
+                        </a>
+                        ; this stops future sign-ins with Google.
+                    </p>
+
+                    <h3 className="text-lg font-semibold mt-4 mb-2">4.6 Limited Use</h3>
                     <p>
                         Bali Journal&apos;s use and transfer of information received from Google APIs will adhere to the{' '}
                         <a href="https://developers.google.com/terms/api-services-user-data-policy" target="_blank" rel="noopener noreferrer">
                             Google API Services User Data Policy
                         </a>
                         , including the Limited Use requirements.
-                    </p>
-                    <p>
-                        You can remove Bali Journal&apos;s access to your Google account at any time at{' '}
-                        <a href="https://myaccount.google.com/permissions" target="_blank" rel="noopener noreferrer">
-                            myaccount.google.com/permissions
-                        </a>
-                        . This stops future sign-ins with Google; to delete the data we already hold, follow section 9.
                     </p>
                 </section>
 
