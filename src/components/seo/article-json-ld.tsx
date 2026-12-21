@@ -181,7 +181,9 @@ export function OrganizationJsonLd() {
         '@type': 'NewsMediaOrganization',
         '@id': ORGANIZATION_ID,
         name: SITE_NAME,
-        alternateName: [...SITE_ALTERNATE_NAMES, MEDIA_FORMER_NAME, MEDIA_ORIGINAL_BRAND],
+        // Not "Bali Help": that name belongs to PT Indonesian Visas Agency,
+        // whose own markup claims it. It stays in the description as history.
+        alternateName: [...SITE_ALTERNATE_NAMES, MEDIA_FORMER_NAME],
         description: `News from Bali, Indonesia. Publishing since ${MEDIA_FOUNDING_YEAR}, first under the ${MEDIA_ORIGINAL_BRAND} brand and later as ${MEDIA_FORMER_NAME}.`,
         url: SITE_URL,
         logo: LOGO,

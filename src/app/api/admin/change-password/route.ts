@@ -1,3 +1,4 @@
+import { cookies } from 'next/headers'
 import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/lib/db'
 import { getSession, hashPassword, verifyPassword } from '@/lib/auth/session'
@@ -31,7 +32,13 @@ export async function PATCH(request: NextRequest) {
         }
 
         const hashed = await hashPassword(newPassword)
-        await db.user.update({ where: { id: session.id }, data: { password: hashed } })
+        // Everyone else signed in to this account is signed out: a password is
+        // often changed because someone else may know the old one.
+        const currentToken = (await cookies()).get('session_token')?.value
+        await db.$transaction([
+            db.user.update({ where: { id: session.id }, data: { password: hashed } }),
+            db.session.deleteMany({ where: { userId: session.id, NOT: { token: currentToken } } }),
+        ])
 
         return NextResponse.json({ success: true })
     } catch (error) {

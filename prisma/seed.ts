@@ -1,43 +1,35 @@
 import { db } from '../src/lib/db'
 import { hash } from 'bcryptjs'
 
+// This repository is public: never write an email or password in this file.
+const ADMIN_EMAIL = process.env.SEED_ADMIN_EMAIL
+const ADMIN_PASSWORD = process.env.SEED_ADMIN_PASSWORD
+
 async function main() {
+  if (!ADMIN_EMAIL || !ADMIN_PASSWORD) {
+    throw new Error('Set SEED_ADMIN_EMAIL and SEED_ADMIN_PASSWORD to seed a new database.')
+  }
+  // The seed deletes every article, and .env points at production.
+  if ((await db.article.count()) > 0 && process.env.SEED_CONFIRM_WIPE !== 'yes') {
+    throw new Error('This database already has articles. Seeding deletes ALL of them; set SEED_CONFIRM_WIPE=yes only for a test database.')
+  }
   console.log('🗑️  Deleting existing articles...')
   await db.article.deleteMany({})
   console.log('✅ Existing articles deleted\n')
 
   // Create admin user
-  const hashedPassword = await hash('@Lcf210492', 12)
   const admin = await db.user.upsert({
-    where: { email: 'baliminor2009@gmail.com' },
-    update: {
-      password: hashedPassword,
-      role: 'ADMIN',
-    },
-    create: {
-      email: 'baliminor2009@gmail.com',
-      password: hashedPassword,
-      name: 'Admin NewsBali',
-      role: 'ADMIN',
-    },
-  })
-
-  console.log('Created admin user:', admin.email)
-
-  // Create editor user
-  const editorPassword = await hash('editor123', 12)
-  const editor = await db.user.upsert({
-    where: { email: 'editor@newsbali.online' },
+    where: { email: ADMIN_EMAIL },
     update: {},
     create: {
-      email: 'editor@newsbali.online',
-      password: editorPassword,
-      name: 'Editor NewsBali',
-      role: 'EDITOR',
+      email: ADMIN_EMAIL,
+      password: await hash(ADMIN_PASSWORD, 12),
+      name: 'Admin',
+      role: 'ADMIN',
     },
   })
 
-  console.log('Created editor user:', editor.email)
+  console.log('Created admin user')
 
   // Create dummy articles
   const articles = [
@@ -79,7 +71,7 @@ async function main() {
       evidenceCount: 1,
       legalReviewRequired: false,
       status: 'PUBLISHED' as const,
-      authorId: editor.id,
+      authorId: admin.id,
       publishedAt: new Date(Date.now() - 3600000), // 1 hour ago
     },
 
@@ -101,7 +93,7 @@ async function main() {
       evidenceCount: 1,
       legalReviewRequired: false,
       status: 'PUBLISHED' as const,
-      authorId: editor.id,
+      authorId: admin.id,
       publishedAt: new Date(Date.now() - 86400000), // 1 day ago
     },
     {
@@ -163,7 +155,7 @@ async function main() {
       evidenceCount: 4,
       legalReviewRequired: false,
       status: 'PUBLISHED' as const,
-      authorId: editor.id,
+      authorId: admin.id,
       publishedAt: new Date(Date.now() - 10800000), // 3 hours ago
     },
 
@@ -205,7 +197,7 @@ async function main() {
       evidenceCount: 1,
       legalReviewRequired: false,
       status: 'PUBLISHED' as const,
-      authorId: editor.id,
+      authorId: admin.id,
       publishedAt: new Date(Date.now() - 432000000), // 5 days ago
     },
 
@@ -247,7 +239,7 @@ async function main() {
       evidenceCount: 1,
       legalReviewRequired: false,
       status: 'PUBLISHED' as const,
-      authorId: editor.id,
+      authorId: admin.id,
       publishedAt: new Date(Date.now() - 604800000), // 7 days ago
     },
 
@@ -289,7 +281,7 @@ async function main() {
       evidenceCount: 0,
       legalReviewRequired: false,
       status: 'PUBLISHED' as const,
-      authorId: editor.id,
+      authorId: admin.id,
       publishedAt: new Date(Date.now() - 777600000), // 9 days ago
     },
   ]
@@ -325,9 +317,6 @@ async function main() {
   }
 
   console.log('\n✅ Seed completed!')
-  console.log('\n📋 Login credentials:')
-  console.log('   Admin: baliminor2009@gmail.com / @Lcf210492')
-  console.log('   Editor: editor@newsbali.online / editor123')
 }
 
 main()
