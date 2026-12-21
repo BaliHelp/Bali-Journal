@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server'
 import { db } from '@/lib/db'
 import { generateNewsArticles } from '@/lib/ai/news-generator'
+import { publishDueSponsoredOrders } from '@/lib/sponsored/workflow'
 import type { Category } from '@prisma/client'
 
 /**
@@ -58,6 +59,16 @@ export async function GET(request: Request) {
     }
 
     const { hhmm, dateStr, minutesSinceMidnight } = getBaliNow()
+
+    // Paid sponsored content whose publish date has come (src/lib/sponsored/workflow.ts).
+    // Separate try: a failure here must not stop the news schedule below.
+    let sponsored: { published: number; checked: number } | { error: string }
+    try {
+        sponsored = await publishDueSponsoredOrders()
+    } catch (error) {
+        console.error('[schedule-check] sponsored publish failed:', error)
+        sponsored = { error: error instanceof Error ? error.message : 'Unknown' }
+    }
     const results: { id: string; label: string; time: string; ran: boolean; reason?: string; count?: number }[] = []
 
     try {
@@ -107,7 +118,7 @@ export async function GET(request: Request) {
             }
         }
 
-        return NextResponse.json({ success: true, baliTime: hhmm, results })
+        return NextResponse.json({ success: true, baliTime: hhmm, results, sponsored })
     } catch (error) {
         console.error('[schedule-check] Error:', error)
         return NextResponse.json({ error: 'Schedule check failed', details: error instanceof Error ? error.message : 'Unknown' }, { status: 500 })

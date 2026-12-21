@@ -16,6 +16,7 @@ export async function GET() {
         include: {
             advertiser: { select: { companyName: true, user: { select: { email: true } } } },
             ad: { include: { slot: true } },
+            sponsoredOrder: { select: { id: true, orderNumber: true, type: true, title: true, finalTitle: true, status: true } },
         },
         orderBy: { createdAt: 'desc' },
     })

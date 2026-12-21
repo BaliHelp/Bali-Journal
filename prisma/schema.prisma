@@ -140,6 +140,13 @@ model Article {
   // subscribers (see src/app/api/cron/newsletter-notify/route.ts) - null
   // means "not notified yet".
   newsletterSentAt    DateTime?
+  // Paid content label (Dewan Pers cyber-media guideline: paid content must
+  // be clearly marked). null = normal editorial journalism. Set when a
+  // SponsoredOrder is published as an article; sponsorName is the client
+  // shown in the byline/disclosure instead of a journalist.
+  sponsorType         SponsoredType?
+  sponsorName         String?
+  sponsoredOrder      SponsoredOrder?
   authorId            String
   author              User            @relation(fields: [authorId], references: [id])
   evidences           Evidence[]
@@ -266,15 +273,23 @@ model Session {
 
 // Reports from Public
 model Report {
-  id            String   @id @default(cuid())
-  title         String
-  category      String
-  content       String
-  sourceContact String?
-  evidenceLinks String? // JSON string or comma-separated
-  status        String   @default("PENDING") // PENDING, REVIEWED, ARCHIVED
-  createdAt     DateTime @default(now())
-  updatedAt     DateTime @updatedAt
+  id             String   @id @default(cuid())
+  title          String
+  category       String
+  content        String
+  sourceContact  String?
+  evidenceLinks  String? // JSON string or comma-separated
+  // Added 2026-12-21 (Submit Report form rework): context beyond the bare
+  // description, where/when it happened, how the sender knows, and whether
+  // they asked for their identity to be kept out of any story.
+  explanation    String?
+  location       String?
+  incidentDate   String? // free text as the sender wrote it ("last Friday", "12 Dec 2026")
+  sourceType     String? // WITNESS, DOCUMENTS, INSIDER, HEARD, OTHER
+  wantsAnonymity Boolean  @default(false)
+  status         String   @default("PENDING") // PENDING, REVIEWED, ARCHIVED, SPAM
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
 
   @@map("reports")
 }
@@ -437,6 +452,7 @@ model Advertiser {
   rejectionReason String?
   ads             Ad[]
   invoices        Invoice[]
+  sponsoredOrders SponsoredOrder[]
   createdAt       DateTime         @default(now())
 
   @@map("advertisers")
@@ -450,18 +466,29 @@ enum InvoiceStatus {
 }
 
 model Invoice {
-  id              String        @id @default(uuid())
-  invoiceNumber   String        @unique
-  advertiserId    String
-  advertiser      Advertiser    @relation(fields: [advertiserId], references: [id], onDelete: Cascade)
-  adId            String        @unique
-  ad              Ad            @relation(fields: [adId], references: [id], onDelete: Cascade)
-  amount          Int
-  status          InvoiceStatus @default(UNPAID)
-  proofUrl        String?
-  rejectionReason String?
-  paidAt          DateTime?
-  createdAt       DateTime      @default(now())
+  id                String          @id @default(uuid())
+  invoiceNumber     String          @unique
+  advertiserId      String
+  advertiser        Advertiser      @relation(fields: [advertiserId], references: [id], onDelete: Cascade)
+  // Exactly one of adId / sponsoredOrderId is set: a banner-ad invoice or a
+  // sponsored-content invoice.
+  adId              String?         @unique
+  ad                Ad?             @relation(fields: [adId], references: [id], onDelete: Cascade)
+  sponsoredOrderId  String?         @unique
+  sponsoredOrder    SponsoredOrder? @relation(fields: [sponsoredOrderId], references: [id], onDelete: Cascade)
+  amount            Int
+  status            InvoiceStatus   @default(UNPAID)
+  proofUrl          String?
+  rejectionReason   String?
+  paidAt            DateTime?
+  paymentMethod     String? // DOKU, BANK_TRANSFER - set when the invoice is marked PAID
+  // DOKU Checkout: the invoice_number sent to DOKU (the invoice number, plus
+  // a suffix when an expired checkout had to be re-created) and the hosted
+  // payment page, reused until it expires.
+  dokuInvoiceNumber String?         @unique
+  dokuPaymentUrl    String?
+  dokuExpiresAt     DateTime?
+  createdAt         DateTime        @default(now())
 
   @@index([advertiserId])
   @@map("invoices")
@@ -483,12 +510,12 @@ model CompanySettings {
 
 // Contact Form Submissions
 model ContactSubmission {
-  id          String    @id @default(cuid())
-  name        String
-  email       String
-  subject     String
-  message     String
-  status      String    @default("UNREAD") // UNREAD, READ, ARCHIVED, REPLIED, SPAM
+  id           String    @id @default(cuid())
+  name         String
+  email        String
+  subject      String
+  message      String
+  status       String    @default("UNREAD") // UNREAD, READ, ARCHIVED, REPLIED, SPAM
   // Set once an admin sends a reply from the Admin Dashboard Email panel
   // (src/app/api/admin/contact-submissions/[id]/reply) - sent via Resend,
   // not stored as a full thread (this site has no reply-to-a-reply flow;
@@ -497,8 +524,8 @@ model ContactSubmission {
   replyMessage String?
   repliedBy    String?
   repliedAt    DateTime?
-  createdAt   DateTime  @default(now())
-  updatedAt   DateTime  @updatedAt
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
 
   @@map("contact_submissions")
 }
@@ -510,29 +537,109 @@ model ContactSubmission {
 // OUTBOUND: mail composed or replied from the panel, sent through Resend.
 // Contact Form submissions stay in ContactSubmission above.
 model EmailMessage {
-  id          String    @id @default(cuid())
-  direction   String    // INBOUND, OUTBOUND
-  status      String    @default("UNREAD") // INBOUND: UNREAD, READ, ARCHIVED, SPAM. OUTBOUND: SENT, FAILED
-  fromEmail   String
-  fromName    String?
-  toEmail     String    // comma-separated
-  ccEmail     String?   // comma-separated
-  replyTo     String?
-  subject     String
-  textBody    String?
-  htmlBody    String?
+  id               String   @id @default(cuid())
+  direction        String // INBOUND, OUTBOUND
+  status           String   @default("UNREAD") // INBOUND: UNREAD, READ, ARCHIVED, SPAM. OUTBOUND: SENT, FAILED
+  fromEmail        String
+  fromName         String?
+  toEmail          String // comma-separated
+  ccEmail          String? // comma-separated
+  replyTo          String?
+  subject          String
+  textBody         String?
+  htmlBody         String?
   // RFC 5322 Message-ID for inbound mail, Resend's email id for outbound -
   // unique so a Worker retry can never store the same message twice.
-  messageId   String?   @unique
-  inReplyTo   String?   // Message-ID this one answers, for threading
+  messageId        String?  @unique
+  inReplyTo        String? // Message-ID this one answers, for threading
   // Set when this outbound mail replies to an inbound EmailMessage.
   replyToMessageId String?
-  attachmentCount Int   @default(0)
-  sentBy      String?   // admin who sent it (outbound)
-  error       String?   // Resend error (outbound FAILED)
-  createdAt   DateTime  @default(now())
-  updatedAt   DateTime  @updatedAt
+  attachmentCount  Int      @default(0)
+  sentBy           String? // admin who sent it (outbound)
+  error            String? // Resend error (outbound FAILED)
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
 
   @@index([direction, status, createdAt])
   @@map("email_messages")
+}
+
+// ============================================================
+// Sponsored content (sold to clients through /ads)
+// ============================================================
+
+enum SponsoredType {
+  ADVERTORIAL // paid article in the news feed, labelled "Advertorial"
+  PRESS_RELEASE // client press release in the news feed, labelled "Press Release"
+  SPONSORED_PAGE // standalone partner page at /partner/[slug], never in news feeds
+}
+
+// SUBMITTED -> (internal verification) -> REJECTED | IN_PRODUCTION
+// IN_PRODUCTION -> (editor sends final version + invoice) -> FINAL_SENT
+// FINAL_SENT -> REVISION_REQUESTED -> FINAL_SENT ...
+// FINAL_SENT -> (invoice paid) -> PAID -> PUBLISHED (immediately, or on desiredPublishDate)
+enum SponsoredStatus {
+  SUBMITTED
+  REJECTED
+  IN_PRODUCTION
+  FINAL_SENT
+  REVISION_REQUESTED
+  PAID
+  PUBLISHED
+  CANCELLED
+}
+
+model SponsoredOrder {
+  id           String          @id @default(uuid())
+  orderNumber  String          @unique
+  type         SponsoredType
+  status       SponsoredStatus @default(SUBMITTED)
+  advertiserId String
+  advertiser   Advertiser      @relation(fields: [advertiserId], references: [id], onDelete: Cascade)
+
+  // Brief from the client
+  title              String
+  description        String
+  references         String? // JSON array of URLs
+  category           Category?
+  desiredPublishDate DateTime?
+
+  // Internal verification by the Bali Journal team
+  reviewNotes     String?
+  rejectionReason String?
+  reviewedBy      String?
+  reviewedAt      DateTime?
+
+  // Final version written by the editor (simple markup, rendered safely)
+  finalTitle    String?
+  finalExcerpt  String?
+  finalContent  String?
+  finalImageUrl String?
+  finalSlug     String?   @unique
+  finalSentAt   DateTime?
+  finalSentBy   String?
+  revisionNotes String?
+
+  // Publication
+  articleId   String?   @unique
+  article     Article?  @relation(fields: [articleId], references: [id], onDelete: SetNull)
+  publishedAt DateTime?
+  invoice     Invoice?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([status, createdAt])
+  @@index([advertiserId])
+  @@map("sponsored_orders")
+}
+
+// Package prices shown on /ads, set by an admin. null price = not for sale yet.
+model SponsoredPackage {
+  type        SponsoredType @id
+  price       Int?
+  description String?
+  updatedAt   DateTime      @updatedAt
+
+  @@map("sponsored_packages")
 }

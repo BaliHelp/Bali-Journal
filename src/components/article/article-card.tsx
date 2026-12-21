@@ -3,6 +3,7 @@ import Image from 'next/image'
 import { Badge } from '@/components/ui/badge'
 import { Clock, User, Eye, FileText } from 'lucide-react'
 import { BALI_TZ } from '@/lib/date'
+import { SponsoredBadge } from '@/components/sponsored/sponsored-label'
 
 interface Article {
   id: string
@@ -16,6 +17,8 @@ interface Article {
   viewCount: number
   aiAssisted: boolean
   author?: { name: string | null } | null
+  sponsorType?: string | null
+  sponsorName?: string | null
 }
 
 interface ArticleCardProps {
@@ -58,6 +61,7 @@ export function ArticleCard({ article, variant = 'default' }: ArticleCardProps) 
               {article.title}
             </p>
             <div className="flex items-center gap-2 mt-1 text-xs text-muted-foreground">
+              {article.sponsorType && <SponsoredBadge type={article.sponsorType} className="px-1 py-0 text-[10px]" />}
               <Clock className="h-3 w-3" />
               <span>
                 {article.publishedAt?.toLocaleDateString('en-US', {
@@ -91,10 +95,11 @@ export function ArticleCard({ article, variant = 'default' }: ArticleCardProps) 
               <FileText className="h-12 w-12 text-muted-foreground" />
             </div>
           )}
-          <div className="absolute top-3 left-3">
+          <div className="absolute top-3 left-3 flex flex-wrap items-center gap-2">
             <Badge variant="secondary" className="bg-background/90 backdrop-blur-sm">
               {categoryLabels[article.category] || article.category}
             </Badge>
+            {article.sponsorType && <SponsoredBadge type={article.sponsorType} />}
           </div>
         </div>
         <div className="flex-1 flex flex-col p-4">
@@ -107,7 +112,7 @@ export function ArticleCard({ article, variant = 'default' }: ArticleCardProps) 
           <div className="flex items-center justify-between text-xs text-muted-foreground">
             <div className="flex items-center gap-1">
               <User className="h-3 w-3" />
-              <span>{article.author?.name || 'Bali Journal Team'}</span>
+              <span>{(article.sponsorType && article.sponsorName) || article.author?.name || 'Bali Journal Team'}</span>
             </div>
             <div className="flex items-center gap-3">
               <div className="flex items-center gap-1">

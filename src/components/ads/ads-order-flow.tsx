@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -19,6 +19,7 @@ import {
 import { Loader2 } from 'lucide-react'
 import { useLang } from '@/lib/use-lang'
 import { adPositionLabel } from '@/lib/ads/positions'
+import { HoneypotField } from '@/components/auth/bot-guard'
 
 interface AdSlotRow {
   id: string
@@ -132,6 +133,8 @@ export function AdsOrderFlow({ slots }: { slots: AdSlotRow[] }) {
   const [file, setFile] = useState<File | null>(null)
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const openedAt = useRef(0)
+  const honeypotRef = useRef<HTMLInputElement>(null)
 
   useEffect(() => {
     async function checkAuth() {
@@ -163,6 +166,7 @@ export function AdsOrderFlow({ slots }: { slots: AdSlotRow[] }) {
     setStartDate(toDateInput(start))
     setEndDate(toDateInput(end))
     setError(null)
+    openedAt.current = Date.now()
     setOrderSlot(slot)
   }
 
@@ -199,7 +203,10 @@ export function AdsOrderFlow({ slots }: { slots: AdSlotRow[] }) {
       if (authState !== 'advertiser') {
         const identityBody =
           authState === 'anon'
-            ? { email, password, name: contactName, advertiserType, companyName: displayName, phone }
+            ? {
+                email, password, name: contactName, advertiserType, companyName: displayName, phone,
+                website: honeypotRef.current?.value || '', startedAt: openedAt.current,
+              }
             : { advertiserType, companyName: displayName, phone }
 
         const identityRes = await fetch('/api/advertiser/register', {
@@ -277,6 +284,7 @@ export function AdsOrderFlow({ slots }: { slots: AdSlotRow[] }) {
               </DialogHeader>
 
               <form onSubmit={handleSubmit} className="space-y-4">
+                <HoneypotField ref={honeypotRef} />
                 {error && (
                   <Alert variant="destructive">
                     <AlertDescription>{error}</AlertDescription>

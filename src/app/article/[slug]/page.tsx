@@ -25,6 +25,7 @@ import { AdSlot, AdMedia, getActiveAd } from '@/components/ads/ad-slot'
 import { LangText } from '@/components/i18n/lang-text'
 import { CategoryLabel } from '@/components/i18n/category-label'
 import { ArticleDate } from '@/components/article/article-date'
+import { SponsoredBadge, SponsoredDisclosure } from '@/components/sponsored/sponsored-label'
 import type { Category } from '@prisma/client'
 
 interface ArticlePageProps {
@@ -78,12 +79,12 @@ const getOtherCategoryArticles = cache(async (excludeId: string, excludeCategory
   const results = await Promise.all(
     otherCategories.map((category) =>
       db.article.findFirst({
-        where: { status: 'PUBLISHED', category, id: { not: excludeId } },
+        where: { status: 'PUBLISHED', category, id: { not: excludeId }, sponsorType: null },
         orderBy: { publishedAt: 'desc' },
         select: {
           id: true, title: true, slug: true, excerpt: true, category: true,
           featuredImageUrl: true, featuredImageAlt: true, publishedAt: true,
-          viewCount: true, aiAssisted: true, author: { select: { name: true } },
+          viewCount: true, aiAssisted: true, sponsorType: true, sponsorName: true, author: { select: { name: true } },
         },
       })
     )
@@ -105,13 +106,13 @@ const getOtherCategoryArticles = cache(async (excludeId: string, excludeCategory
  */
 const getPopularArticles = cache(async (excludeId: string) => {
   return db.article.findMany({
-    where: { status: 'PUBLISHED', id: { not: excludeId } },
+    where: { status: 'PUBLISHED', id: { not: excludeId }, sponsorType: null },
     orderBy: { viewCount: 'desc' },
     take: 3,
     select: {
       id: true, title: true, slug: true, excerpt: true, category: true,
       featuredImageUrl: true, featuredImageAlt: true, publishedAt: true,
-      viewCount: true, aiAssisted: true, author: { select: { name: true } },
+      viewCount: true, aiAssisted: true, sponsorType: true, sponsorName: true, author: { select: { name: true } },
     },
   })
 })
@@ -163,7 +164,7 @@ export async function generateMetadata({ params }: ArticlePageProps) {
       publishedTime: article.publishedAt?.toISOString(),
       modifiedTime: article.updatedAt?.toISOString(),
       section: article.category.charAt(0) + article.category.slice(1).toLowerCase(),
-      authors: [article.author?.name || 'Bali Journal Team'],
+      authors: [(article.sponsorType && article.sponsorName) || article.author?.name || 'Bali Journal Team'],
       images: [
         {
           url: ogImageUrl,
@@ -267,13 +268,17 @@ export default async function ArticlePage({ params }: ArticlePageProps) {
                 <Badge variant="secondary">
                   <CategoryLabel category={article.category} />
                 </Badge>
-                <Badge
-                  variant="outline"
-                  className="flex items-center gap-1"
-                >
-                  <Shield className="h-3 w-3" />
-                  <LangText en="Verified" id="Terverifikasi" />
-                </Badge>
+                {article.sponsorType ? (
+                  <SponsoredBadge type={article.sponsorType} />
+                ) : (
+                  <Badge
+                    variant="outline"
+                    className="flex items-center gap-1"
+                  >
+                    <Shield className="h-3 w-3" />
+                    <LangText en="Verified" id="Terverifikasi" />
+                  </Badge>
+                )}
               </div>
               <ShareMenu articleId={article.id} title={article.title} url={`${SITE_URL}/article/${article.slug}`} />
             </div>
@@ -286,10 +291,29 @@ export default async function ArticlePage({ params }: ArticlePageProps) {
               {article.excerpt}
             </p>
 
+            {article.sponsorType && (
+              <div className="mb-6">
+                <SponsoredDisclosure type={article.sponsorType} sponsorName={article.sponsorName} />
+              </div>
+            )}
+
             <div className="flex flex-wrap items-center gap-4 text-sm text-muted-foreground">
               <div className="flex items-center gap-2">
                 <User className="h-4 w-4" />
-                <span>{article.author?.name || <LangText en="Bali Journal Team" id="Tim Bali Journal" />}</span>
+                <span>
+                  {article.sponsorType ? (
+                    <>
+                      {article.sponsorType === 'PRESS_RELEASE' ? (
+                        <LangText en="Press release from" id="Rilis pers dari" />
+                      ) : (
+                        <LangText en="Sponsored by" id="Disponsori oleh" />
+                      )}{' '}
+                      {article.sponsorName || 'Partner'}
+                    </>
+                  ) : (
+                    article.author?.name || <LangText en="Bali Journal Team" id="Tim Bali Journal" />
+                  )}
+                </span>
               </div>
               <div className="flex items-center gap-2">
                 <Clock className="h-4 w-4" />

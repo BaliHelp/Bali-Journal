@@ -181,18 +181,21 @@ export default async function TransparencyPage() {
             <div className="space-y-4">
               <div className="flex items-center justify-between p-3 rounded-lg bg-muted/30">
                 <span>Ads</span>
-                <Badge variant="secondary">Display placements only</Badge>
+                <Badge variant="secondary">Banners &amp; labeled sponsored content</Badge>
               </div>
               <Separator />
               <p className="text-sm text-muted-foreground">
-                Bali Journal is funded through paid advertising - banner and display placements from
-                vetted advertisers (see our <a href="/ads" className="text-primary hover:underline">Advertise
-                With Us</a> page). Advertising is a pure display placement, never editorial content, and
-                carries no influence over which stories we cover or how we report them.
+                Bali Journal is funded through paid advertising from vetted advertisers - banner and display
+                placements, and sponsored content (advertorials, press releases and sponsored pages; see our{' '}
+                <a href="/ads" className="text-primary hover:underline">Advertise With Us</a> page). Sponsored
+                content is reviewed by our team before publication, always carries a visible Advertorial,
+                Press Release or Sponsored Page label naming the client, and is kept out of our top stories, our
+                Google News feed and our newsletter, so it is never presented as independent reporting.
               </p>
               <p className="text-sm text-muted-foreground">
-                We do not accept sponsorships - arrangements that tie payment to editorial coverage,
-                endorsement, or political backing. Bali Journal is published by {COMPANY_NAME}.
+                Our news coverage is not for sale: advertisers have no influence over which stories we cover
+                or how we report them, and we do not accept payment for editorial coverage, endorsement, or
+                political backing. Bali Journal is published by {COMPANY_NAME}.
               </p>
             </div>
           </CardContent>

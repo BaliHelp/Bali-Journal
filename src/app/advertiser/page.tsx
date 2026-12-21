@@ -13,6 +13,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { Loader2, Clock, XCircle, Plus } from 'lucide-react'
 import { useLang, type Lang } from '@/lib/use-lang'
+import { SponsoredOrdersCard } from '@/components/advertiser/sponsored-orders-card'
 
 interface AdvertiserProfile {
   status: 'PENDING' | 'APPROVED' | 'REJECTED'
@@ -540,6 +541,8 @@ export default function AdvertiserDashboardPage() {
           </Table>
         </CardContent>
       </Card>
+
+      <SponsoredOrdersCard />
     </div>
   )
 }

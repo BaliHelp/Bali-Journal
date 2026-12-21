@@ -3,6 +3,7 @@ import { db } from '@/lib/db'
 import { hashPassword, createSession, setSessionCookie } from '@/lib/auth'
 import { getSession } from '@/lib/auth/session'
 import { advertiserRegisterSchema, advertiserProfileSchema } from '@/lib/validators'
+import { checkFormGuard } from '@/lib/auth/form-guard'
 
 /**
  * Ensures the caller has an Advertiser profile - the single entry point for
@@ -35,6 +36,22 @@ export async function POST(request: NextRequest) {
       })
 
       return NextResponse.json({ user: session, advertiser })
+    }
+
+    // New account: same bot screen as the other public signup forms.
+    const guard = checkFormGuard({
+      request,
+      form: 'advertiser-register',
+      honeypot: body.website,
+      startedAt: body.startedAt,
+      max: 5,
+      windowMs: 60 * 60 * 1000,
+    })
+    if (!guard.ok) {
+      if (guard.reason === 'rate_limited') {
+        return NextResponse.json({ error: 'Terlalu banyak percobaan. Coba lagi nanti.' }, { status: 429 })
+      }
+      return NextResponse.json({ error: 'Silakan coba lagi.' }, { status: 400 })
     }
 
     const result = advertiserRegisterSchema.safeParse(body)

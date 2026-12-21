@@ -193,3 +193,39 @@ export async function sendPanelEmail({ fromEmail, to, cc, subject, message, quot
     }
     return result.data.id
 }
+
+export interface SendTransactionalEmailInput {
+    to: string | string[]
+    subject: string
+    /** Inner HTML, wrapped in the branded layout. Escape any user text first. */
+    bodyHtml: string
+    text: string
+    replyTo?: string
+    fromEmail?: string
+}
+
+/**
+ * Notifications and receipts (new report, ad order, sponsored-content
+ * workflow, payments). Sent from RESEND_FROM_EMAIL; replies go to replyTo
+ * when given (e.g. the client, on an admin notification).
+ */
+export async function sendTransactionalEmail({ to, subject, bodyHtml, text, replyTo, fromEmail }: SendTransactionalEmailInput): Promise<string> {
+    const fromName = process.env.RESEND_FROM_NAME || SITE_NAME
+    const from = fromEmail || process.env.RESEND_FROM_EMAIL || 'contact@balijournal.com'
+
+    const result = await getClient().emails.send({
+        from: `${fromName} <${from}>`,
+        to,
+        replyTo,
+        subject,
+        html: renderEmailLayout(bodyHtml),
+        text,
+    })
+
+    if (result.error || !result.data?.id) {
+        throw new Error(`Resend send failed: ${result.error?.message || 'no id returned'}`)
+    }
+    return result.data.id
+}
+
+export { escapeHtml }

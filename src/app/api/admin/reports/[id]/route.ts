@@ -15,7 +15,7 @@ export async function PATCH(request: NextRequest, { params }: Params) {
 
     const { id } = await params
     const body = await request.json()
-    if (!['PENDING', 'REVIEWED', 'ARCHIVED'].includes(body.status)) {
+    if (!['PENDING', 'REVIEWED', 'ARCHIVED', 'SPAM'].includes(body.status)) {
       return NextResponse.json({ error: 'Invalid status' }, { status: 400 })
     }
 

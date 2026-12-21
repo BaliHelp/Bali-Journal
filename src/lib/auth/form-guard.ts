@@ -56,3 +56,8 @@ export function checkFormGuard({ request, form, honeypot, startedAt, max, window
     if (overLimit(`${form}:${clientIp(request)}`, max, windowMs)) return { ok: false, reason: 'rate_limited' }
     return { ok: true }
 }
+
+/** Rate limit alone, for endpoints that are not forms (e.g. "start a payment"). */
+export function isRateLimited(request: NextRequest, bucket: string, max: number, windowMs: number): boolean {
+    return overLimit(`${bucket}:${clientIp(request)}`, max, windowMs)
+}

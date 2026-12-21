@@ -24,7 +24,8 @@ export async function GET() {
     const twoDaysAgo = new Date(Date.now() - 2 * 24 * 3600 * 1000)
 
     const articles = await db.article.findMany({
-        where: { status: 'PUBLISHED', publishedAt: { gte: twoDaysAgo } },
+        // Paid content (advertorial / press release) stays out of Google News.
+        where: { status: 'PUBLISHED', publishedAt: { gte: twoDaysAgo }, sponsorType: null },
         select: { slug: true, title: true, publishedAt: true, category: true },
         orderBy: { publishedAt: 'desc' },
         take: 1000,

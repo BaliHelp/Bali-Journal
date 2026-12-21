@@ -3,6 +3,7 @@ import { db } from '@/lib/db'
 import { requireAdvertiser } from '@/lib/ads/auth'
 import { storeAdMedia } from '@/lib/ads/media'
 import { generateInvoiceNumber } from '@/lib/ads/invoice'
+import { formatRupiah, notifyAdmin, notifyCustomer, siteLink } from '@/lib/notify'
 
 export async function GET() {
   const ctx = await requireAdvertiser()
@@ -98,6 +99,35 @@ export async function POST(req: NextRequest) {
 
       return { ad, invoice }
     })
+
+    const period = `${startDate.toISOString().slice(0, 10)} to ${endDate.toISOString().slice(0, 10)} (${days} days)`
+    await Promise.all([
+      notifyAdmin({
+        subject: `New ad order: ${ctx.advertiser.companyName} - ${slot.name}`,
+        intro: 'A client ordered a banner ad through Place Ads. It goes live after the invoice is paid.',
+        rows: [
+          ['Client', ctx.advertiser.companyName],
+          ['Contact', `${ctx.user.name || '-'} / ${ctx.user.email} / ${ctx.advertiser.phone}`],
+          ['Slot', `${slot.name} (${slot.width}x${slot.height}, ${slot.device})`],
+          ['Period', period],
+          ['Link', ad.linkUrl || '-'],
+          ['Banner', media.url],
+          ['Invoice', `${invoice.invoiceNumber} - ${formatRupiah(amount)}`],
+        ],
+        link: { label: 'Open in Admin Dashboard', href: siteLink('/admin?tab=invoices') },
+        replyTo: ctx.user.email,
+      }),
+      notifyCustomer({
+        to: ctx.user.email,
+        subject: `Invoice ${invoice.invoiceNumber} - Bali Journal ad order`,
+        paragraphs: [
+          `Hi ${ctx.user.name || ctx.advertiser.companyName},`,
+          'Thank you for your order. Your banner goes live after the invoice below is paid. You can pay online or by bank transfer from the invoice page.',
+        ],
+        rows: [['Invoice', invoice.invoiceNumber], ['Slot', slot.name], ['Period', period], ['Amount', formatRupiah(amount)]],
+        link: { label: 'View and pay invoice', href: siteLink(`/invoice/${invoice.id}`) },
+      }),
+    ])
 
     return NextResponse.json({ ad, invoice })
   } catch (error) {

@@ -1,6 +1,7 @@
 import { cache } from 'react'
 import { db } from '@/lib/db'
 import { ArticleCard } from '@/components/article/article-card'
+import { SponsoredBadge } from '@/components/sponsored/sponsored-label'
 import { CategorySection } from '@/components/article/category-section'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
@@ -43,7 +44,9 @@ const getFeaturedArticle = cache(async () => {
   return db.article.findFirst({
     where: {
       status: 'PUBLISHED',
-      riskLevel: { not: 'CRITICAL' }
+      riskLevel: { not: 'CRITICAL' },
+      // Paid content (advertorial / press release) never takes the hero.
+      sponsorType: null,
     },
     orderBy: { publishedAt: 'desc' },
     include: {
@@ -73,7 +76,7 @@ const getArticlesByCategory = cache(async (category: string) => {
 // looping back after just 3-4 cards.
 const getPopularArticlesForHome = cache(async () => {
   return db.article.findMany({
-    where: { status: 'PUBLISHED' },
+    where: { status: 'PUBLISHED', sponsorType: null },
     orderBy: { viewCount: 'desc' },
     take: 10,
     select: {
@@ -277,9 +280,13 @@ export default async function HomePage() {
                           {article.title}
                         </p>
                         <div className="flex items-center gap-2 mt-1.5">
-                          <Badge variant="secondary" className="text-[10px] h-4 px-1 rounded-sm">
-                            {categoryLabels[article.category]}
-                          </Badge>
+                          {article.sponsorType ? (
+                            <SponsoredBadge type={article.sponsorType} className="h-4 px-1 py-0 text-[10px] rounded-sm" />
+                          ) : (
+                            <Badge variant="secondary" className="text-[10px] h-4 px-1 rounded-sm">
+                              {categoryLabels[article.category]}
+                            </Badge>
+                          )}
                           <p className="text-[10px] text-muted-foreground">
                             {article.publishedAt?.toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: BALI_TZ })}
                           </p>
@@ -392,11 +399,9 @@ export default async function HomePage() {
                 Submit your report or information to our investigative team.
               </p>
             </div>
-            <Link href="/submit-report">
-              <Button variant="secondary" size="lg">
-                Submit Report
-              </Button>
-            </Link>
+            <Button asChild variant="secondary" size="lg">
+              <Link href="/submit-report">Submit Report</Link>
+            </Button>
           </div>
         </div>
       </section>

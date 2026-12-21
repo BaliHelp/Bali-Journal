@@ -8,12 +8,12 @@ import { useLang } from '@/lib/use-lang'
 const translations = {
   en: {
     heading: 'Want to advertise on Bali Journal?',
-    body: 'Reach readers across Bali - sign up as an advertiser, starting at affordable rates.',
+    body: 'Banner ads, advertorials, press releases and sponsored pages - reach readers across Bali at affordable rates.',
     cta: 'Place Ads',
   },
   id: {
     heading: 'Ingin memasang iklan di Bali Journal?',
-    body: 'Jangkau pembaca Bali - daftar sebagai pengiklan, mulai dari harga terjangkau.',
+    body: 'Iklan banner, advertorial, rilis pers, dan halaman sponsor - jangkau pembaca Bali dengan harga terjangkau.',
     cta: 'Pasang Iklan',
   },
 }

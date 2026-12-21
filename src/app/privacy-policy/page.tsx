@@ -68,12 +68,17 @@ export default function PrivacyPolicyPage() {
                             emails sent to our addresses and how many attachments they had.
                         </li>
                         <li>
-                            <strong>News tips and reports.</strong> The title, category and content of your report, any
-                            evidence links, and any contact details you choose to include.
+                            <strong>News tips and reports.</strong> The title, category and content of your report, your
+                            explanation, the location and time you give, how you know about it, whether you asked to stay
+                            anonymous, any evidence links, and any contact details you choose to include. If you ask to stay
+                            anonymous, we never publish your name or details that could identify you.
                         </li>
                         <li>
                             <strong>Advertisers.</strong> Advertiser type, company name, phone number, the ads you submit,
-                            invoices, and the payment proof you upload.
+                            the briefs and references you send for sponsored content (advertorials, press releases and
+                            sponsored pages), invoices, the payment proof you upload, and the payment status and method.
+                            When you pay online, card numbers and bank or e-wallet details are entered on DOKU&apos;s payment
+                            page and are not received or stored by us.
                         </li>
                         <li>
                             <strong>Technical data.</strong> Our hosting provider processes your IP address and browser
@@ -219,6 +224,7 @@ export default function PrivacyPolicyPage() {
                         <li><strong>Resend</strong>: sending email, including newsletters and our replies;</li>
                         <li><strong>Cloudflare</strong>: receiving email sent to our addresses;</li>
                         <li><strong>Google</strong>: Sign in with Google;</li>
+                        <li><strong>DOKU</strong>: online payment of advertising invoices, which receives the advertiser&apos;s name, email address, phone number, the invoice number and the amount;</li>
                         <li><strong>AI service providers</strong>: automated comment moderation, which receives the text of comments only.</li>
                     </ul>
                     <p>

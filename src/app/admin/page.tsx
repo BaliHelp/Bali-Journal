@@ -90,13 +90,15 @@ import {
   Heart,
   Share2,
   Mail,
-  Archive
+  Archive,
+  Newspaper
 } from 'lucide-react'
 import Image from 'next/image'
 import { AiControls } from '@/components/admin/ai-controls'
 import { AdminChatWidget } from '@/components/admin/chat-widget'
 import { AgentStatusCard } from '@/components/admin/agent-status-card'
 import { EmailPanel } from '@/components/admin/email-panel'
+import { SponsoredPanel } from '@/components/admin/sponsored-panel'
 import { SystemHealthCard } from '@/components/admin/system-health-card'
 import { ScheduleCard } from '@/components/admin/schedule-card'
 import { ImageCropDialog } from '@/components/admin/image-crop-dialog'
@@ -139,6 +141,7 @@ const NAV_GROUPS: { label: string; items: NavItem[] }[] = [
       { value: 'ads', label: 'Ads', icon: Megaphone },
       { value: 'pricing', label: 'Pricing', icon: DollarSign },
       { value: 'advertisers', label: 'Advertisers', icon: Users2 },
+      { value: 'sponsored', label: 'Sponsored', icon: Newspaper },
       { value: 'invoices', label: 'Invoices', icon: Receipt },
     ],
   },
@@ -224,8 +227,10 @@ interface InvoiceRow {
   status: 'UNPAID' | 'VERIFYING' | 'PAID' | 'REJECTED'
   proofUrl: string | null
   rejectionReason: string | null
+  paymentMethod?: string | null
   advertiser: { companyName: string; user: { email: string } }
-  ad: { slot: { name: string } }
+  ad: { slot: { name: string } } | null
+  sponsoredOrder?: { id: string; orderNumber: string; type: string; title: string; finalTitle: string | null; status: string } | null
 }
 
 interface CompanySettingsData {
@@ -315,10 +320,23 @@ interface Report {
   title: string
   category: string
   content: string
+  explanation?: string | null
+  location?: string | null
+  incidentDate?: string | null
+  sourceType?: string | null
+  wantsAnonymity?: boolean
   sourceContact: string | null
   evidenceLinks: string | null
   status: string
   createdAt: string
+}
+
+const REPORT_SOURCE_LABELS: Record<string, string> = {
+  WITNESS: 'Melihat sendiri',
+  DOCUMENTS: 'Punya dokumen/foto',
+  INSIDER: 'Orang dalam',
+  HEARD: 'Dengar dari orang lain',
+  OTHER: 'Lainnya',
 }
 
 
@@ -345,6 +363,12 @@ interface User {
 export default function MasterAdminDashboard() {
   const router = useRouter()
   const [activeTab, setActiveTab] = useState('overview')
+
+  // Notification emails link straight to a tab: /admin?tab=reports
+  useEffect(() => {
+    const tab = new URLSearchParams(window.location.search).get('tab')
+    if (tab && /^[a-z]+$/.test(tab)) setActiveTab(tab)
+  }, [])
 
   // Data states
   const [articles, setArticles] = useState<Article[]>([])
@@ -907,7 +931,7 @@ export default function MasterAdminDashboard() {
   }
 
   async function handleVerifyInvoicePaid(id: string) {
-    if (!confirm('Konfirmasi: tandai invoice ini LUNAS? Iklan akan langsung aktif tayang.')) return
+    if (!confirm('Konfirmasi: tandai invoice ini LUNAS? Iklan langsung aktif / konten sponsor langsung terbit (atau sesuai jadwal), dan klien menerima email.')) return
     try {
       const res = await fetch(`/api/admin/invoices/${id}`, {
         method: 'PATCH',
@@ -915,7 +939,7 @@ export default function MasterAdminDashboard() {
         body: JSON.stringify({ status: 'PAID' }),
       })
       if (!res.ok) throw new Error('Failed to verify invoice')
-      setSuccess('Invoice diverifikasi lunas, iklan aktif!')
+      setSuccess('Invoice ditandai lunas.')
       fetchInvoices()
     } catch {
       setError('Failed to verify invoice')
@@ -2765,6 +2789,10 @@ export default function MasterAdminDashboard() {
             <EmailPanel />
           </TabsContent>
 
+          <TabsContent value="sponsored">
+            <SponsoredPanel />
+          </TabsContent>
+
           <TabsContent value="metrics">
             <div className="grid gap-6">
               <div>
@@ -3279,10 +3307,14 @@ export default function MasterAdminDashboard() {
                                 <SelectItem value="PENDING">Pending</SelectItem>
                                 <SelectItem value="REVIEWED">Reviewed</SelectItem>
                                 <SelectItem value="ARCHIVED">Archived</SelectItem>
+                                <SelectItem value="SPAM">Spam</SelectItem>
                               </SelectContent>
                             </Select>
                           </TableCell>
-                          <TableCell className="hidden lg:table-cell text-sm text-muted-foreground">{r.sourceContact || '-'}</TableCell>
+                          <TableCell className="hidden lg:table-cell text-sm text-muted-foreground">
+                            {r.sourceContact || '-'}
+                            {r.wantsAnonymity && <Badge variant="secondary" className="ml-2">Anonim</Badge>}
+                          </TableCell>
                           <TableCell className="hidden md:table-cell text-sm text-muted-foreground">
                             {new Date(r.createdAt).toLocaleDateString('id-ID')}
                           </TableCell>
@@ -3300,7 +3332,7 @@ export default function MasterAdminDashboard() {
             </Card>
 
             <Dialog open={!!viewingReport} onOpenChange={(open) => !open && setViewingReport(null)}>
-              <DialogContent className="max-w-lg">
+              <DialogContent className="max-w-2xl max-h-[85vh] overflow-y-auto">
                 <DialogHeader>
                   <DialogTitle>{viewingReport?.title}</DialogTitle>
                   <DialogDescription>
@@ -3308,7 +3340,28 @@ export default function MasterAdminDashboard() {
                   </DialogDescription>
                 </DialogHeader>
                 <div className="space-y-3">
-                  <p className="text-sm whitespace-pre-wrap">{viewingReport?.content}</p>
+                  {viewingReport?.wantsAnonymity && (
+                    <div className="rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-900">
+                      Sumber minta <strong>anonim</strong>: jangan terbitkan nama atau detail yang bisa mengenali sumber.
+                    </div>
+                  )}
+                  <div>
+                    <p className="text-sm font-medium mb-1">Apa yang terjadi:</p>
+                    <p className="text-sm whitespace-pre-wrap">{viewingReport?.content}</p>
+                  </div>
+                  {viewingReport?.explanation && (
+                    <div>
+                      <p className="text-sm font-medium mb-1">Penjelasan / konteks:</p>
+                      <p className="text-sm whitespace-pre-wrap">{viewingReport.explanation}</p>
+                    </div>
+                  )}
+                  {(viewingReport?.location || viewingReport?.incidentDate || viewingReport?.sourceType) && (
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 text-sm">
+                      <p><strong>Lokasi:</strong> {viewingReport?.location || '-'}</p>
+                      <p><strong>Waktu:</strong> {viewingReport?.incidentDate || '-'}</p>
+                      <p><strong>Sumber:</strong> {viewingReport?.sourceType ? REPORT_SOURCE_LABELS[viewingReport.sourceType] || viewingReport.sourceType : '-'}</p>
+                    </div>
+                  )}
                   {viewingReport?.sourceContact && (
                     <p className="text-sm"><strong>Kontak:</strong> {viewingReport.sourceContact}</p>
                   )}
@@ -3318,7 +3371,7 @@ export default function MasterAdminDashboard() {
                       <div className="space-y-1">
                         {(() => {
                           try {
-                            const links: string[] = JSON.parse(viewingReport.evidenceLinks)
+                            const links: string[] = (JSON.parse(viewingReport.evidenceLinks) as string[]).filter((l) => /^https?:\/\//i.test(l))
                             return links.map((link, i) => (
                               <a key={i} href={link} target="_blank" rel="noopener noreferrer" className="text-sm text-blue-600 hover:underline block truncate">
                                 {link}
@@ -3916,7 +3969,7 @@ export default function MasterAdminDashboard() {
                     <TableRow>
                       <TableHead>No. Invoice</TableHead>
                       <TableHead>Advertiser</TableHead>
-                      <TableHead>Slot</TableHead>
+                      <TableHead>Item</TableHead>
                       <TableHead>Nominal</TableHead>
                       <TableHead>Bukti</TableHead>
                       <TableHead>Status</TableHead>
@@ -3934,7 +3987,21 @@ export default function MasterAdminDashboard() {
                         <TableCell className="text-xs">
                           {inv.advertiser.companyName}<br /><span className="text-muted-foreground">{inv.advertiser.user.email}</span>
                         </TableCell>
-                        <TableCell>{inv.ad?.slot?.name}</TableCell>
+                        <TableCell className="text-xs">
+                          {inv.ad ? (
+                            <>Banner: {inv.ad.slot?.name}</>
+                          ) : inv.sponsoredOrder ? (
+                            <>
+                              <Badge variant="outline" className="mb-1 border-amber-300 bg-amber-50 text-amber-900">
+                                {inv.sponsoredOrder.type === 'PRESS_RELEASE' ? 'Press Release' : inv.sponsoredOrder.type === 'SPONSORED_PAGE' ? 'Sponsored Page' : 'Advertorial'}
+                              </Badge>
+                              <p className="line-clamp-2">{inv.sponsoredOrder.finalTitle || inv.sponsoredOrder.title}</p>
+                              <p className="text-muted-foreground">{inv.sponsoredOrder.orderNumber}</p>
+                            </>
+                          ) : (
+                            '-'
+                          )}
+                        </TableCell>
                         <TableCell>
                           {new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', maximumFractionDigits: 0 }).format(inv.amount)}
                         </TableCell>
@@ -3951,6 +4018,9 @@ export default function MasterAdminDashboard() {
                           <Badge variant={inv.status === 'PAID' ? 'default' : inv.status === 'REJECTED' ? 'destructive' : 'secondary'}>
                             {inv.status}
                           </Badge>
+                          {inv.status === 'PAID' && inv.paymentMethod && (
+                            <p className="mt-1 text-[11px] text-muted-foreground">{inv.paymentMethod === 'DOKU' ? 'via DOKU' : 'Transfer bank'}</p>
+                          )}
                         </TableCell>
                         <TableCell className="text-right space-x-2">
                           {inv.status === 'VERIFYING' && (
@@ -3958,6 +4028,10 @@ export default function MasterAdminDashboard() {
                               <AsyncButton size="sm" onClick={() => handleVerifyInvoicePaid(inv.id)}>Verifikasi Lunas</AsyncButton>
                               <AsyncButton size="sm" variant="outline" onClick={() => handleRejectInvoice(inv.id)}>Tolak</AsyncButton>
                             </>
+                          )}
+                          {/* Transfer confirmed outside the site (e.g. WhatsApp) without an uploaded proof. */}
+                          {inv.status === 'UNPAID' && !(inv.sponsoredOrder && ['CANCELLED', 'REJECTED'].includes(inv.sponsoredOrder.status)) && (
+                            <AsyncButton size="sm" variant="outline" onClick={() => handleVerifyInvoicePaid(inv.id)}>Tandai Lunas</AsyncButton>
                           )}
                         </TableCell>
                       </TableRow>
