@@ -7,6 +7,21 @@ const nextConfig: NextConfig = {
     ignoreBuildErrors: true,
   },
   reactStrictMode: false,
+  // No other site may show ours in a frame (clickjacking on the login, admin
+  // and invoice pages), and browsers must not guess file types.
+  async headers() {
+    return [
+      {
+        source: '/:path*',
+        headers: [
+          { key: 'X-Frame-Options', value: 'SAMEORIGIN' },
+          { key: 'Content-Security-Policy', value: "frame-ancestors 'self'" },
+          { key: 'X-Content-Type-Options', value: 'nosniff' },
+          { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
+        ],
+      },
+    ];
+  },
   serverExternalPackages: ["@xenova/transformers", "onnxruntime-node", "sharp"],
   // Static generation for /category/[category] (and other prerendered
   // pages) queries the DB directly during `next build`. This project's

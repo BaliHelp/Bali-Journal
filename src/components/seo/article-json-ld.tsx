@@ -1,4 +1,14 @@
-import { SITE_NAME, SITE_ALTERNATE_NAMES, SITE_URL, SITE_DOMAIN, COMPANY_NAME, COMPANY_SHORT_NAME } from '@/lib/site-config'
+import { SITE_NAME, SITE_ALTERNATE_NAMES, SITE_URL, SITE_DOMAIN } from '@/lib/site-config'
+import {
+  GROUP_ORGANIZATIONS,
+  LEGAL_ENTITY,
+  MEDIA_FORMER_NAME,
+  MEDIA_FOUNDING_YEAR,
+  MEDIA_ORIGINAL_BRAND,
+  NEWSROOM_ADDRESS,
+  NEWSROOM_GEO,
+  type PostalAddressInfo,
+} from '@/lib/company-info'
 
 interface Article {
   id: string
@@ -18,19 +28,24 @@ interface ArticleJsonLdProps {
   article: Article
 }
 
-// Bali Journal operates under (is a division of) PT Indonesia Oncharge
-// Advertising - expressed via schema.org's parentOrganization property so
-// it's machine-readable wherever the publisher/organization is declared.
-const PARENT_ORGANIZATION = {
-  '@type': 'Organization',
-  name: COMPANY_NAME,
-  alternateName: COMPANY_SHORT_NAME,
+// Node ids for the organization graph that OrganizationJsonLd renders on
+// every page (from the root layout). Other markup, such as an article's
+// publisher, points at these ids instead of repeating the company details.
+const ORGANIZATION_ID = `${SITE_URL}/#organization`
+const LEGAL_ENTITY_ID = `${SITE_URL}/#legal-entity`
+const OFFICE_ID = `${SITE_URL}/#office`
+const INDONESIAN_VISAS_ID = `${GROUP_ORGANIZATIONS.indonesianVisas.url}/#organization`
+const BALI_ENTERPRISES_ID = `${GROUP_ORGANIZATIONS.baliEnterprises.url}/#organization`
+
+const LOGO = {
+  '@type': 'ImageObject',
+  url: `${SITE_URL}/icon-512.png`,
+  width: 512,
+  height: 512,
 }
 
-const BALI_ADDRESS = {
-  '@type': 'PostalAddress',
-  addressRegion: 'Bali',
-  addressCountry: 'ID',
+function postalAddress(address: PostalAddressInfo) {
+  return { '@type': 'PostalAddress', ...address }
 }
 
 // Google's structured data spec requires `image` to be a fully-qualified
@@ -59,17 +74,14 @@ export function ArticleJsonLd({ article }: ArticleJsonLdProps) {
       '@type': 'Person',
       name: article.author?.name || `Tim ${SITE_NAME}`,
     },
+    // Same node as OrganizationJsonLd's NewsMediaOrganization (by @id),
+    // which carries the address, parent organizations and legal entity.
     publisher: {
-      '@type': 'Organization',
+      '@type': 'NewsMediaOrganization',
+      '@id': ORGANIZATION_ID,
       name: SITE_NAME,
-      parentOrganization: PARENT_ORGANIZATION,
-      address: BALI_ADDRESS,
-      logo: {
-        '@type': 'ImageObject',
-        url: `${SITE_URL}/icon-512.png`,
-        width: 512,
-        height: 512,
-      },
+      url: SITE_URL,
+      logo: LOGO,
     },
     mainEntityOfPage: {
       '@type': 'WebPage',
@@ -131,30 +143,92 @@ export function BreadcrumbJsonLd({ items }: { items: { name: string; url: string
   )
 }
 
+// Bali Journal, the company that publishes it, and the group it belongs to,
+// as one linked graph. Company details live here (and on the unlinked
+// /legal-entity page) rather than on the visible pages, by the owners' choice.
 export function OrganizationJsonLd() {
+  const officeAddress = postalAddress(NEWSROOM_ADDRESS)
+  const { advertisingActivity } = LEGAL_ENTITY
+
+  const legalEntity = {
+    '@type': 'Corporation',
+    '@id': LEGAL_ENTITY_ID,
+    name: LEGAL_ENTITY.name,
+    legalName: LEGAL_ENTITY.name,
+    alternateName: LEGAL_ENTITY.shortName,
+    foundingDate: LEGAL_ENTITY.foundingDate,
+    taxID: LEGAL_ENTITY.npwp.replace(/\s/g, ''),
+    isicV4: advertisingActivity.isicV4,
+    // `address` is the registered office on the NIB; `location` is where the
+    // company actually works from.
+    address: postalAddress(LEGAL_ENTITY.registeredOffice),
+    location: { '@id': OFFICE_ID },
+    identifier: LEGAL_ENTITY.registrations.map((registration) => ({
+      '@type': 'PropertyValue',
+      propertyID: registration.id,
+      name: registration.label,
+      value: registration.value,
+      description: `Issued ${registration.issued}`,
+    })),
+  }
+
+  const { indonesianVisas, baliEnterprises } = GROUP_ORGANIZATIONS
+
   const jsonLd = {
     '@context': 'https://schema.org',
-    '@type': 'NewsMediaOrganization',
-    name: SITE_NAME,
-    url: SITE_URL,
-    logo: `${SITE_URL}/icon-512.png`,
-    parentOrganization: PARENT_ORGANIZATION,
-    address: BALI_ADDRESS,
-    areaServed: {
-      '@type': 'AdministrativeArea',
-      name: 'Bali',
-    },
-    sameAs: [
-      'https://facebook.com/balijournal',
-      'https://twitter.com/balijournal',
-      'https://instagram.com/balijournal',
+    '@graph': [
+      {
+        '@type': 'NewsMediaOrganization',
+        '@id': ORGANIZATION_ID,
+        name: SITE_NAME,
+        alternateName: [...SITE_ALTERNATE_NAMES, MEDIA_FORMER_NAME, MEDIA_ORIGINAL_BRAND],
+        description: `News from Bali, Indonesia. Publishing since ${MEDIA_FOUNDING_YEAR}, first under the ${MEDIA_ORIGINAL_BRAND} brand and later as ${MEDIA_FORMER_NAME}.`,
+        url: SITE_URL,
+        logo: LOGO,
+        foundingDate: MEDIA_FOUNDING_YEAR,
+        address: officeAddress,
+        location: {
+          '@type': 'Place',
+          '@id': OFFICE_ID,
+          name: `${SITE_NAME} office`,
+          address: officeAddress,
+          geo: { '@type': 'GeoCoordinates', ...NEWSROOM_GEO },
+        },
+        parentOrganization: [{ '@id': LEGAL_ENTITY_ID }, { '@id': INDONESIAN_VISAS_ID }],
+        areaServed: {
+          '@type': 'AdministrativeArea',
+          name: 'Bali',
+        },
+        sameAs: [
+          'https://facebook.com/balijournal',
+          'https://twitter.com/balijournal',
+          'https://instagram.com/balijournal',
+        ],
+        contactPoint: {
+          '@type': 'ContactPoint',
+          contactType: 'customer service',
+          email: `info@${SITE_DOMAIN}`,
+          areaServed: 'ID',
+        },
+      },
+      legalEntity,
+      {
+        '@type': 'Corporation',
+        '@id': INDONESIAN_VISAS_ID,
+        name: indonesianVisas.name,
+        legalName: indonesianVisas.legalName,
+        taxID: indonesianVisas.taxID,
+        url: indonesianVisas.url,
+        parentOrganization: { '@id': BALI_ENTERPRISES_ID },
+      },
+      {
+        '@type': 'Corporation',
+        '@id': BALI_ENTERPRISES_ID,
+        name: baliEnterprises.name,
+        legalName: baliEnterprises.legalName,
+        url: baliEnterprises.url,
+      },
     ],
-    contactPoint: {
-      '@type': 'ContactPoint',
-      contactType: 'customer service',
-      email: `info@${SITE_DOMAIN}`,
-      areaServed: 'ID',
-    },
   }
 
   return (
