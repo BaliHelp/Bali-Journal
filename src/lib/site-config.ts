@@ -7,6 +7,8 @@ export const SITE_NAME = 'Bali Journal'
 export const SITE_ALTERNATE_NAMES = ['Bali Journal News', 'BaliJournal']
 export const SITE_URL = 'https://www.balijournal.com'
 export const SITE_DOMAIN = 'balijournal.com'
+/** Sender of every automatic email (codes, receipts, invoices, notifications, newsletter). Cloudflare Email Routing delivers replies. */
+export const OFFICE_EMAIL = `office@${SITE_DOMAIN}`
 export const COMPANY_NAME = 'PT Indonesia Oncharge Advertising'
 export const COMPANY_SHORT_NAME = 'PT Oncharge'
 // Shared "Last Updated" date for legal/editorial policy pages - a fixed

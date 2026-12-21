@@ -119,9 +119,9 @@ export default function LoginPage() {
                 <input type="checkbox" className="rounded border-gray-300" />
                 <span className="text-muted-foreground">Remember me</span>
               </label>
-              <a href="mailto:info@balijournal.com?subject=Password%20reset" className="text-primary hover:underline">
+              <Link href="/forgot-password" className="text-primary hover:underline">
                 Forgot password?
-              </a>
+              </Link>
             </div>
           </CardContent>
 

@@ -1,6 +1,6 @@
 import { Resend } from 'resend'
 import { renderEmailLayout } from '@/lib/email/resend'
-import { SITE_URL, SITE_NAME } from '@/lib/site-config'
+import { SITE_URL, SITE_NAME, OFFICE_EMAIL } from '@/lib/site-config'
 
 let client: Resend | null = null
 function getClient(): Resend {
@@ -14,8 +14,7 @@ function getClient(): Resend {
 
 function fromHeader(): string {
     const fromName = process.env.RESEND_FROM_NAME || 'Bali Journal'
-    const fromEmail = process.env.RESEND_FROM_EMAIL || 'contact@balijournal.com'
-    return `${fromName} <${fromEmail}>`
+    return `${fromName} <${OFFICE_EMAIL}>`
 }
 
 function unsubscribeFooter(subscriberId: string): string {

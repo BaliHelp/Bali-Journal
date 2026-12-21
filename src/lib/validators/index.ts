@@ -11,6 +11,16 @@ export const registerSchema = z.object({
   name: z.string().min(2, 'Nama minimal 2 karakter').optional(),
 })
 
+export const forgotPasswordSchema = z.object({
+  email: z.string().trim().toLowerCase().email('Please enter a valid email address').max(200),
+})
+
+export const resetPasswordSchema = z.object({
+  email: z.string().trim().toLowerCase().email('Please enter a valid email address').max(200),
+  code: z.string().trim().regex(/^\d{6}$/, 'Enter the 6-digit code from the email'),
+  password: z.string().min(8, 'Password must be at least 8 characters').max(128, 'Password is too long'),
+})
+
 // Identity fields shared by both advertiser-registration paths.
 export const advertiserProfileSchema = z.object({
   advertiserType: z.enum(['COMPANY', 'INDIVIDUAL']).default('COMPANY'),

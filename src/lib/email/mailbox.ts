@@ -15,7 +15,7 @@ function siteMailDomain(): string {
 export function panelSenderAddresses(): string[] {
     const domain = siteMailDomain()
     const configured = (process.env.RESEND_FROM_EMAIL || '').trim().toLowerCase()
-    return Array.from(new Set([`info@${domain}`, `contact@${domain}`, ...(configured ? [configured] : [])]))
+    return Array.from(new Set([`office@${domain}`, `info@${domain}`, `contact@${domain}`, ...(configured ? [configured] : [])]))
 }
 
 const EMAIL_RE = /^[^\s@<>(),;:"]+@[^\s@<>(),;:"]+\.[^\s@<>(),;:"]+$/

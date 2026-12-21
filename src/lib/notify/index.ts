@@ -1,5 +1,5 @@
 import { sendTransactionalEmail, escapeHtml } from '@/lib/email/resend'
-import { SITE_DOMAIN, SITE_URL } from '@/lib/site-config'
+import { OFFICE_EMAIL, SITE_DOMAIN, SITE_URL } from '@/lib/site-config'
 
 /**
  * Where "something came in" notifications go. ADMIN_NOTIFY_EMAIL (set in
@@ -33,6 +33,10 @@ function rowsText(rows: DetailRow[]): string {
 
 function buttonHtml(label: string, href: string): string {
     return `<p style="margin:24px 0 0;"><a href="${escapeHtml(href)}" style="display:inline-block;background:#8b1a2e;color:#ffffff;text-decoration:none;padding:10px 18px;border-radius:6px;font-size:14px;font-weight:bold;font-family:Arial,Helvetica,sans-serif;">${escapeHtml(label)}</a></p>`
+}
+
+function codeHtml(code: string): string {
+    return `<p style="margin:20px 0;padding:16px;background-color:#f4f4f5;border-radius:8px;text-align:center;font-size:32px;font-weight:bold;letter-spacing:8px;color:#18181b;font-family:'Courier New',Courier,monospace;">${escapeHtml(code)}</p>`
 }
 
 /** Subjects can contain text a visitor typed: keep them to one line. */
@@ -78,6 +82,10 @@ export async function notifyCustomer(input: {
     subject: string
     paragraphs: string[]
     rows?: DetailRow[]
+    /** One-time code, shown large under the paragraphs. */
+    code?: string
+    /** Small print at the end. */
+    footnote?: string
     link?: { label: string; href: string }
 }): Promise<boolean> {
     try {
@@ -85,9 +93,9 @@ export async function notifyCustomer(input: {
         await sendTransactionalEmail({
             to: input.to,
             subject: oneLine(input.subject),
-            replyTo: `info@${SITE_DOMAIN}`,
-            bodyHtml: `${paras}${input.rows?.length ? rowsHtml(input.rows) : ''}${input.link ? buttonHtml(input.link.label, input.link.href) : ''}`,
-            text: `${input.paragraphs.join('\n\n')}${input.rows?.length ? `\n\n${rowsText(input.rows)}` : ''}${input.link ? `\n\n${input.link.label}: ${input.link.href}` : ''}`,
+            replyTo: OFFICE_EMAIL,
+            bodyHtml: `${paras}${input.code ? codeHtml(input.code) : ''}${input.rows?.length ? rowsHtml(input.rows) : ''}${input.link ? buttonHtml(input.link.label, input.link.href) : ''}${input.footnote ? `<p style="margin:20px 0 0;font-size:13px;color:#71717a;">${escapeHtml(input.footnote)}</p>` : ''}`,
+            text: `${input.paragraphs.join('\n\n')}${input.code ? `\n\n${input.code}` : ''}${input.rows?.length ? `\n\n${rowsText(input.rows)}` : ''}${input.link ? `\n\n${input.link.label}: ${input.link.href}` : ''}${input.footnote ? `\n\n${input.footnote}` : ''}`,
         })
         return true
     } catch (error) {

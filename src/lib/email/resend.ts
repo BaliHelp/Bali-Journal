@@ -1,5 +1,5 @@
 import { Resend } from 'resend'
-import { SITE_URL, SITE_NAME } from '@/lib/site-config'
+import { SITE_URL, SITE_NAME, OFFICE_EMAIL } from '@/lib/site-config'
 
 // Powers the Admin Dashboard Email panel (replies to Contact Form
 // submissions). No Gmail/SMTP credentials involved anywhere in this path -
@@ -201,20 +201,18 @@ export interface SendTransactionalEmailInput {
     bodyHtml: string
     text: string
     replyTo?: string
-    fromEmail?: string
 }
 
 /**
  * Notifications and receipts (new report, ad order, sponsored-content
- * workflow, payments). Sent from RESEND_FROM_EMAIL; replies go to replyTo
+ * workflow, payments, reset codes). Sent from OFFICE_EMAIL; replies go to replyTo
  * when given (e.g. the client, on an admin notification).
  */
-export async function sendTransactionalEmail({ to, subject, bodyHtml, text, replyTo, fromEmail }: SendTransactionalEmailInput): Promise<string> {
+export async function sendTransactionalEmail({ to, subject, bodyHtml, text, replyTo }: SendTransactionalEmailInput): Promise<string> {
     const fromName = process.env.RESEND_FROM_NAME || SITE_NAME
-    const from = fromEmail || process.env.RESEND_FROM_EMAIL || 'contact@balijournal.com'
 
     const result = await getClient().emails.send({
-        from: `${fromName} <${from}>`,
+        from: `${fromName} <${OFFICE_EMAIL}>`,
         to,
         replyTo,
         subject,
