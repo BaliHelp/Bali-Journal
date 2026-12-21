@@ -1,6 +1,7 @@
 import { uploadImage } from '@/lib/storage/upload-image'
 import { db } from '@/lib/db'
 import { createHash } from 'node:crypto'
+import { isCloudflareImageConfigured } from '@/lib/ai/providers/cloudflare'
 
 /**
  * Centralised image pipeline for Bali Journal.
@@ -71,20 +72,13 @@ function randomSeed(): number {
     return Math.floor(Math.random() * 1_000_000)
 }
 
+// `safe=true` turns on Pollinations' own stricter content filter on the
+// keyless Classic endpoint. It's free, and it sits on top of our own
+// checkImageSafety() gate, not in place of it.
 function buildPollinationsUrl(prompt: string): string {
     return `https://image.pollinations.ai/prompt/${encodeURIComponent(
         prompt
-    )}?width=1200&height=800&nologo=true&seed=${randomSeed()}`
-}
-
-function extractKeywords(title: string): string {
-    const ignored = ['bali', 'the', 'and', 'for', 'with', 'from', 'this', 'that', 'have', 'will']
-    const words = title
-        .toLowerCase()
-        .replace(/[^a-z0-9 ]/g, ' ')
-        .split(/\s+/)
-        .filter((w) => w.length > 3 && !ignored.includes(w))
-    return words.slice(0, 2).join(',') || 'bali,news'
+    )}?width=1200&height=800&nologo=true&safe=true&seed=${randomSeed()}`
 }
 
 // ---------------------------------------------------------------------------
@@ -295,7 +289,8 @@ function extensionFor(contentType: string): string {
 /** Downloads an image and only accepts genuine image binaries. */
 async function downloadImage(
     url: string,
-    timeoutMs: number = DOWNLOAD_TIMEOUT_MS
+    timeoutMs: number = DOWNLOAD_TIMEOUT_MS,
+    extraHeaders: Record<string, string> = {}
 ): Promise<{ buffer: Buffer; contentType: string } | null> {
     const controller = new AbortController()
     const timer = setTimeout(() => controller.abort(), timeoutMs)
@@ -303,7 +298,7 @@ async function downloadImage(
         const res = await fetch(url, {
             signal: controller.signal,
             redirect: 'follow',
-            headers: { 'User-Agent': BROWSER_UA, Accept: 'image/*' },
+            headers: { 'User-Agent': BROWSER_UA, Accept: 'image/*', ...extraHeaders },
         })
         if (!res.ok) return null
 
@@ -374,11 +369,90 @@ function urlCandidate(url: string, label: string): ImageCandidate {
     return { label, fetch: () => downloadImage(url) }
 }
 
-const LOREMFLICKR_FALLBACK = (cleanTitle: string): ImageCandidate =>
-    urlCandidate(
-        `https://loremflickr.com/1200/800/${extractKeywords(cleanTitle)}?lock=${randomSeed()}`,
-        'Stock Photo (LoremFlickr)'
-    )
+/**
+ * Pollinations candidate. Without a key it uses the keyless Classic endpoint,
+ * which is limited to 1 image per 45 seconds PER NETWORK (confirmed live
+ * 2026-12-21: 402 FREE_LIMIT). On Vercel that network is shared, so this
+ * often fails and the chain falls through to Picsum - that's where the 188
+ * random Picsum photos from Sep-Dec came from. With POLLINATIONS_API_KEY set
+ * (a secret `sk_` key from https://enter.pollinations.ai), it uses the keyed
+ * endpoint instead, sending the key as a header (never in the URL, per their
+ * docs). The keyed path is NOT live-tested yet: no key was available.
+ */
+function pollinationsCandidate(prompt: string): ImageCandidate {
+    const apiKey = process.env.POLLINATIONS_API_KEY
+    if (!apiKey) return urlCandidate(buildPollinationsUrl(prompt), 'AI-Generated Illustration')
+    const url = `https://gen.pollinations.ai/image/${encodeURIComponent(prompt)}?width=1200&height=800&nologo=true&seed=${randomSeed()}`
+    return {
+        label: 'AI-Generated Illustration',
+        fetch: () => downloadImage(url, DOWNLOAD_TIMEOUT_MS, { Authorization: `Bearer ${apiKey}` }),
+    }
+}
+
+// Cloudflare may make at most this share of the site's images (owner's rule,
+// 2026-12-21: "maximal 25% dari system" - the other APIs carry the rest).
+// Override with CLOUDFLARE_IMAGE_MAX_SHARE (0-1) if that rule changes.
+const CLOUDFLARE_LABEL = 'AI-Generated Illustration (Cloudflare FLUX)'
+const CLOUDFLARE_SHARE_WINDOW = 40 // most recent articles with an image
+
+function cloudflareMaxShare(): number {
+    const value = Number(process.env.CLOUDFLARE_IMAGE_MAX_SHARE)
+    return Number.isFinite(value) && value >= 0 && value <= 1 ? value : 0.25
+}
+
+/**
+ * True when one more Cloudflare image would push Cloudflare above its share
+ * of the last CLOUDFLARE_SHARE_WINDOW article images. The rotation pool only
+ * gives Cloudflare 1 slot in 4, but every other chain can still fall back to
+ * it when Gemini and Pollinations fail - this check is what actually holds
+ * the cap in that case. A DB error fails closed (skip Cloudflare).
+ */
+async function cloudflareShareReached(): Promise<boolean> {
+    try {
+        const recent = await db.article.findMany({
+            where: { imageSource: { not: null }, NOT: { imageSource: 'Generation Failed' } },
+            select: { imageSource: true },
+            orderBy: { createdAt: 'desc' },
+            take: CLOUDFLARE_SHARE_WINDOW,
+        })
+        const used = recent.filter((a) => a.imageSource === CLOUDFLARE_LABEL).length
+        return used + 1 > cloudflareMaxShare() * (recent.length + 1)
+    } catch (error) {
+        console.error('Cloudflare share check failed - skipping Cloudflare:', error)
+        return true
+    }
+}
+
+// Free FLUX schnell on Cloudflare Workers AI - see providers/cloudflare.ts.
+// Returns null at once (no network call) when its env vars aren't set, so it
+// is safe to list in every chain. Also returns null once Cloudflare already
+// made its maximum share of recent images (see cloudflareShareReached()).
+const CLOUDFLARE_CANDIDATE = (prompt: string): ImageCandidate => ({
+    label: CLOUDFLARE_LABEL,
+    fetch: async () => {
+        if (!isCloudflareImageConfigured()) return null
+        if (await cloudflareShareReached()) {
+            console.warn(`Skipped Cloudflare image - already at its ${Math.round(cloudflareMaxShare() * 100)}% share of recent images`)
+            return null
+        }
+        const { generateCloudflareImage } = await import('@/lib/ai/providers/cloudflare')
+        return generateCloudflareImage(prompt)
+    },
+})
+
+const GEMINI_CANDIDATE = (prompt: string): ImageCandidate => ({
+    label: 'AI-Generated Illustration (Gemini)',
+    fetch: async () => {
+        const { generateImage } = await import('@/lib/ai/providers/gemini')
+        const result = await generateImage(prompt)
+        return result ? { buffer: result.buffer, contentType: result.mimeType } : null
+    },
+})
+
+// LoremFlickr used to sit here, before Picsum. Removed 2026-12-21: it now
+// answers every request with a 401 "Bot check" HTML page (confirmed live), so
+// it only cost a wasted request. It was also the source of the duplicate
+// cat-statue photo bug (see the recent-duplicate guard below).
 
 // Last-resort, last-resort fallback. LoremFlickr's `lock=` seed only varies
 // WHICH of the (sometimes very few) photos matching its keyword tags gets
@@ -401,28 +475,41 @@ const PICSUM_FALLBACK = (): ImageCandidate =>
 const pollinationsStrategy: GeneratorStrategy = {
     name: 'pollinations',
     buildCandidates: (prompt, cleanTitle) => [
-        urlCandidate(buildPollinationsUrl(prompt), 'AI-Generated Illustration'),
-        urlCandidate(buildPollinationsUrl(`bali news ${cleanTitle}`), 'AI-Generated Illustration'),
-        LOREMFLICKR_FALLBACK(cleanTitle),
+        pollinationsCandidate(prompt),
+        pollinationsCandidate(`bali news ${cleanTitle}`),
+        CLOUDFLARE_CANDIDATE(prompt),
         PICSUM_FALLBACK(),
     ],
 }
 
+// Pollinations before Cloudflare: Cloudflare is capped at 25% of images, so
+// it is the later fallback here, not the first.
 const geminiStrategy: GeneratorStrategy = {
     name: 'gemini',
-    buildCandidates: (prompt, cleanTitle) => [
-        {
-            label: 'AI-Generated Illustration (Gemini)',
-            fetch: async () => {
-                const { generateImage } = await import('@/lib/ai/providers/gemini')
-                const result = await generateImage(prompt)
-                return result ? { buffer: result.buffer, contentType: result.mimeType } : null
-            },
-        },
-        urlCandidate(buildPollinationsUrl(prompt), 'AI-Generated Illustration'),
-        LOREMFLICKR_FALLBACK(cleanTitle),
+    buildCandidates: (prompt) => [
+        GEMINI_CANDIDATE(prompt),
+        pollinationsCandidate(prompt),
+        CLOUDFLARE_CANDIDATE(prompt),
         PICSUM_FALLBACK(),
     ],
+}
+
+const cloudflareStrategy: GeneratorStrategy = {
+    name: 'cloudflare',
+    buildCandidates: (prompt) => [
+        CLOUDFLARE_CANDIDATE(prompt),
+        pollinationsCandidate(prompt),
+        PICSUM_FALLBACK(),
+    ],
+}
+
+// AI-generated images ONLY - no stock-photo fallback at the end. For repair
+// and backfill batches (e.g. scripts/backfill-missing-images.ts) where a
+// random unrelated stock photo is worse than retrying later. Never in the
+// default pool: live generation must always end with SOME image.
+const aiOnlyStrategy: GeneratorStrategy = {
+    name: 'ai-only',
+    buildCandidates: (prompt) => [GEMINI_CANDIDATE(prompt), pollinationsCandidate(prompt), CLOUDFLARE_CANDIDATE(prompt)],
 }
 
 // Real stock photography (not generative) - see providers/unsplash.ts. Only
@@ -438,8 +525,8 @@ const unsplashStrategy: GeneratorStrategy = {
                 return searchUnsplashPhoto(`bali ${cleanTitle}`)
             },
         },
-        urlCandidate(buildPollinationsUrl(prompt), 'AI-Generated Illustration'),
-        LOREMFLICKR_FALLBACK(cleanTitle),
+        pollinationsCandidate(prompt),
+        CLOUDFLARE_CANDIDATE(prompt),
         PICSUM_FALLBACK(),
     ],
 }
@@ -456,12 +543,28 @@ const unsplashStrategy: GeneratorStrategy = {
 // rotation as capacity + fallback, not gone entirely - see geminiStrategy's
 // own candidate chain above, which already falls back to Pollinations then
 // LoremFlickr if both Gemini keys fail on a given call.
-const GENERATOR_POOL: GeneratorStrategy[] = [geminiStrategy, geminiStrategy, pollinationsStrategy]
+const BASE_GENERATOR_POOL: GeneratorStrategy[] = [geminiStrategy, geminiStrategy, pollinationsStrategy]
+
+// Cloudflare (free FLUX schnell) gets 1 slot once its env vars are set: 1 of
+// every 4 images starts on Cloudflare (25%, the owner's cap - see
+// cloudflareMaxShare()). Not configured = the pool is exactly the old 2:1
+// Gemini:Pollinations one.
+function generatorPool(): GeneratorStrategy[] {
+    return isCloudflareImageConfigured()
+        ? [...BASE_GENERATOR_POOL, cloudflareStrategy]
+        : BASE_GENERATOR_POOL
+}
 
 // Named export so a caller (e.g. the bulk backfill script) can build its own
 // wider pool - e.g. [geminiStrategy, geminiStrategy, pollinationsStrategy,
 // unsplashStrategy] - without duplicating these strategy definitions.
-export const IMAGE_STRATEGIES = { gemini: geminiStrategy, pollinations: pollinationsStrategy, unsplash: unsplashStrategy }
+export const IMAGE_STRATEGIES = {
+    gemini: geminiStrategy,
+    pollinations: pollinationsStrategy,
+    unsplash: unsplashStrategy,
+    cloudflare: cloudflareStrategy,
+    aiOnly: aiOnlyStrategy,
+}
 export type { GeneratorStrategy }
 
 let rotationIndex = 0
@@ -476,7 +579,8 @@ function nextGeneratorStrategy(pool?: GeneratorStrategy[]): GeneratorStrategy {
         batchRotationIndex++
         return strategy
     }
-    const strategy = GENERATOR_POOL[rotationIndex % GENERATOR_POOL.length]
+    const defaultPool = generatorPool()
+    const strategy = defaultPool[rotationIndex % defaultPool.length]
     rotationIndex++
     return strategy
 }
@@ -527,7 +631,7 @@ export async function generateAndStoreImage(
     const candidates: ImageCandidate[] = []
 
     if (promptOverride) {
-        candidates.push(urlCandidate(buildPollinationsUrl(promptOverride), 'AI-Generated Illustration'))
+        candidates.push(pollinationsCandidate(promptOverride))
     }
 
     const strategy = nextGeneratorStrategy(pool)
