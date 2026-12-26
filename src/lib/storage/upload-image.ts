@@ -42,6 +42,11 @@ async function uploadToSupabase(
         const { error } = await client.storage.from(BUCKET).upload(fileName, buffer, {
             contentType,
             upsert: false,
+            // File names are unique and never overwritten, so browsers, the
+            // site's image optimizer and crawlers may keep a copy for a year
+            // instead of downloading it again (Supabase's default is 1 hour).
+            // Re-downloads used up the free egress quota in December 2026.
+            cacheControl: '31536000',
         })
         if (error) {
             console.error('Supabase Storage upload failed:', error.message)

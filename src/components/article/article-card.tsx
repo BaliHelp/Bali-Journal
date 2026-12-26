@@ -1,5 +1,5 @@
 import Link from 'next/link'
-import Image from 'next/image'
+import Image from '@/components/ui/safe-image'
 import { Badge } from '@/components/ui/badge'
 import { Clock, User, Eye, FileText } from 'lucide-react'
 import { BALI_TZ } from '@/lib/date'

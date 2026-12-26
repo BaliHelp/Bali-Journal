@@ -50,6 +50,11 @@ const nextConfig: NextConfig = {
     // DPR ultra-wide display.
     imageSizes: [16, 32, 40, 48, 64, 80, 96, 128, 160, 200, 240, 256, 320, 384],
     deviceSizes: [384, 480, 640, 750, 828, 1080, 1200, 1920, 2560, 3840],
+    // Optimized images are kept for 31 days before the original is fetched
+    // again (Next's default is 4 hours). Each refetch counts against the
+    // image host's egress quota; Supabase Storage was cut off on 2026-12-25
+    // for exceeding it, which broke every article photo.
+    minimumCacheTTL: 2678400,
     remotePatterns: [
       {
         protocol: 'https',

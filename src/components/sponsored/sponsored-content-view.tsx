@@ -1,4 +1,4 @@
-import Image from 'next/image'
+import Image from '@/components/ui/safe-image'
 import { SponsoredBadge, SponsoredDisclosure } from '@/components/sponsored/sponsored-label'
 import { renderSponsoredContent } from '@/lib/sponsored/content'
 

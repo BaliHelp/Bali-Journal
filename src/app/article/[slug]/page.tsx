@@ -2,7 +2,7 @@ import { cache } from 'react'
 import { db } from '@/lib/db'
 import { notFound } from 'next/navigation'
 
-import Image from 'next/image'
+import Image from '@/components/ui/safe-image'
 import { Badge } from '@/components/ui/badge'
 import { Separator } from '@/components/ui/separator'
 import {

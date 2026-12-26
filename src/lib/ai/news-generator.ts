@@ -18,29 +18,20 @@ interface GeneratedArticle {
 
 const CATEGORIES: Category[] = ['TOURISM', 'GOVERNMENT', 'INVESTMENT', 'INCIDENTS', 'LOCAL', 'JOBS', 'OPINION']
 
-// Weighted category distribution
-const CATEGORY_WEIGHTS = {
-    TOURISM: 25,
-    GOVERNMENT: 20,
-    INVESTMENT: 15,
-    LOCAL: 15,
-    JOBS: 10,
-    INCIDENTS: 10,
-    OPINION: 5,
-}
-
-function selectRandomCategory(): Category {
-    const totalWeight = Object.values(CATEGORY_WEIGHTS).reduce((a, b) => a + b, 0)
-    let random = Math.random() * totalWeight
-
-    for (const [category, weight] of Object.entries(CATEGORY_WEIGHTS)) {
-        random -= weight
-        if (random <= 0) {
-            return category as Category
-        }
-    }
-
-    return 'TOURISM' // fallback
+/**
+ * Desks take turns: the next article goes to the category whose newest news
+ * article is the oldest. Replaced a weighted random pick (2026-12-26) that
+ * could leave a desk such as OPINION or LOCAL without a story for days while
+ * TOURISM got several a day. Paid sponsored articles don't count as coverage.
+ */
+async function selectNextCategory(): Promise<Category> {
+    const latest = await db.article.groupBy({
+        by: ['category'],
+        where: { sponsorType: null },
+        _max: { createdAt: true },
+    })
+    const lastAt = new Map(latest.map((row) => [row.category, row._max.createdAt?.getTime() ?? 0]))
+    return [...CATEGORIES].sort((a, b) => (lastAt.get(a) ?? 0) - (lastAt.get(b) ?? 0))[0]
 }
 
 function generateSlug(title: string): string {
@@ -229,7 +220,7 @@ export async function generateNewsArticles(
 
     for (let i = 0; i < count; i++) {
         try {
-            const category = categoryOverride ?? selectRandomCategory()
+            const category = categoryOverride ?? (await selectNextCategory())
             const existingTitles = await getExistingTitlesForCategory(category)
             // Re-fetched every iteration (not once before the loop) so it
             // self-corrects WITHIN a single batch too - if article #1 in

@@ -1,5 +1,6 @@
 import { cache } from 'react'
 import { db } from '@/lib/db'
+import type { Prisma } from '@prisma/client'
 import { ArticleCard } from '@/components/article/article-card'
 import { SponsoredBadge } from '@/components/sponsored/sponsored-label'
 import { CategorySection } from '@/components/article/category-section'
@@ -7,12 +8,16 @@ import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
 import { Clock, FileText } from 'lucide-react'
 import Link from 'next/link'
-import Image from 'next/image'
+import Image from '@/components/ui/safe-image'
 import { AdSlot, AdMedia, getActiveAd } from '@/components/ads/ad-slot'
 import { PopularNewsCarousel } from '@/components/home/popular-news-carousel'
 import { BALI_TZ } from '@/lib/date'
 
-export const revalidate = 60 // ISR: 60 seconds
+// ISR every 5 minutes. Was 60 seconds: with every column (full article text)
+// of ~75 articles per rebuild, that alone moved ~460 MB a day out of Supabase
+// and used up its free 5 GB egress quota in December 2026. Four articles a
+// day are published, so 5 minutes is still fresh.
+export const revalidate = 300
 
 // Wrapped in React's cache() so these only hit the DB once per request even
 // though Next.js dev mode double-invokes Server Components - without this,
@@ -22,14 +27,20 @@ export const revalidate = 60 // ISR: 60 seconds
 // return different results between the two invocations, producing a real
 // (if intermittent) hydration mismatch - confirmed by reproducing it
 // ~1-in-5 to 1-in-20 loads even with completely static underlying data.
+// Only what the cards and hero show - never the article body.
+const CARD_SELECT = {
+  id: true, title: true, slug: true, excerpt: true, category: true,
+  featuredImageUrl: true, featuredImageAlt: true, publishedAt: true,
+  viewCount: true, aiAssisted: true, sponsorType: true, sponsorName: true,
+  author: { select: { name: true } },
+} satisfies Prisma.ArticleSelect
+
 const getLatestArticles = cache(async () => {
   return db.article.findMany({
     where: { status: 'PUBLISHED' },
     orderBy: { publishedAt: 'desc' },
     take: 50, // Increased to 50 for scrollable list
-    include: {
-      author: { select: { name: true } },
-    },
+    select: CARD_SELECT,
   })
 })
 
@@ -49,9 +60,7 @@ const getFeaturedArticle = cache(async () => {
       sponsorType: null,
     },
     orderBy: { publishedAt: 'desc' },
-    include: {
-      author: { select: { name: true } },
-    },
+    select: CARD_SELECT,
   })
 })
 
@@ -63,9 +72,7 @@ const getArticlesByCategory = cache(async (category: string) => {
     },
     orderBy: { publishedAt: 'desc' },
     take: 4,
-    include: {
-      author: { select: { name: true } },
-    },
+    select: CARD_SELECT,
   })
 })
 
